@@ -175,7 +175,7 @@ describe('TmuxBackground', () => {
 
   it('displays the user identifier in the tab bar', () => {
     render(<TmuxBackground />);
-    expect(screen.getByText('milos@obsidian22')).toBeInTheDocument();
+    expect(screen.getByText('milos@freelance')).toBeInTheDocument();
   });
 
   it('renders host names for each pane', () => {

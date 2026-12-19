@@ -92,7 +92,7 @@ function PlayerCard() {
               className="animate-hero-status-pulse mr-1.5 inline-block h-[7px] w-[7px] rounded-full bg-[var(--status-ok)]"
               aria-hidden="true"
             />
-            Building at Obsidian 22
+            Freelancing · shipping with Claude Code agents
           </dd>
         </div>
       </dl>
