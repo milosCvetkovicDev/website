@@ -441,7 +441,7 @@ const TabBar = memo(function TabBar({ clock }: { clock: string }) {
         className="ml-auto flex gap-4"
         style={{ color: 'var(--tmux-bar-text)', fontSize: '11px' }}
       >
-        <span>milos@obsidian22</span>
+        <span>milos@freelance</span>
         <span>{clock}</span>
       </div>
     </div>

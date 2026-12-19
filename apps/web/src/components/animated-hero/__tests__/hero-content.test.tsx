@@ -27,7 +27,7 @@ describe('HeroContent', () => {
     expect(
       screen.getByText(`${yearsOfExperience()} years · 6 domains · 3 clouds`),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Building at Obsidian 22/)).toBeInTheDocument();
+    expect(screen.getByText(/Freelancing · shipping with Claude Code agents/)).toBeInTheDocument();
   });
 
   it('reads the years of experience from the profile, not from a number of its own (#49)', () => {
