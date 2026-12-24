@@ -6,9 +6,10 @@ run-name: Live check ${{ github.event.client_payload.git.sha || github.sha }}
 # no error or warning, and nothing is stored (ADR 0026); and the CDN keeps a page and its Markdown
 # twin apart, a browser getting the page and an agent the twin in either order (ADR 0030). The
 # specs are in apps/web/e2e-live. It runs after Vercel reports a production deployment ready, when
-# Vercel reports a promotion, every morning (an Instant Rollback or a CLI deploy can change what
-# the apex serves without a status reaching GitHub), and on dispatch. A production deployment that
-# Vercel promotes automatically may report both, and is then checked twice, one run at a time.
+# Vercel reports a promotion, every morning (a CLI deploy can change what the apex serves without
+# a status reaching GitHub; whether a rollback sends the promotion event has not been observed, and
+# the morning run covers it either way), and on dispatch. A production deployment that Vercel
+# promotes automatically may report both, and is then checked twice, one run at a time.
 #
 # For a promotion GitHub runs main's copy of this file, with main's newest commit as github.sha.
 # The promoted commit is in the event's payload, so the run's name, the checkout and the issue
@@ -57,7 +58,8 @@ jobs:
       - name: Checkout
         # The promoted commit on a promotion and the deployed one on deployment_status, so the routes
         # are the ones it deployed; the apex can still serve the previous deployment for a moment
-        # (the daily run covers that).
+        # (the daily run covers that). The schedule and a manual run check out github.sha, which on
+        # the schedule is main's newest commit.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.client_payload.git.sha || github.sha }}

@@ -189,6 +189,10 @@ describe('when the live check runs', () => {
     }
   });
 
+  it('runs once a day', () => {
+    assert.equal(value(triggers(), 2, 'schedule'), "- cron: '23 6 * * *'");
+  });
+
   it('runs the job for a promotion, a production deployment, the schedule and a dispatch', () => {
     const condition = value(WORKFLOW, 4, 'if').replace(/^>-\n/, '');
     /** @type {[string, Record<string, unknown>, boolean][]} */
@@ -199,6 +203,7 @@ describe('when the live check runs', () => {
       ['a successful Production status', status('success', 'Production'), true],
       ['a successful Preview status', status('success', 'Preview'), false],
       ['a failed Production status', status('failure', 'Production'), false],
+      ['a pending Production status', status('pending', 'Production'), false],
     ];
     for (const [name, github, runs] of cases) {
       assert.equal(Boolean(evaluate(condition, github)), runs, name);
@@ -229,8 +234,16 @@ describe('the commit a run is about', () => {
     assert.match(value(issue, 8, 'run'), /^ *body="The live check failed on \$CHECKED_SHA: /m);
   });
 
+  it('files that issue on every event but a manual run', () => {
+    assert.equal(
+      value(step('Open or update an issue'), 8, 'if'),
+      "${{ failure() && github.event_name != 'workflow_dispatch' }}",
+    );
+  });
+
   it('is never read from $GITHUB_SHA', () => {
-    assert.doesNotMatch(WORKFLOW, /\$\{?GITHUB_SHA/);
+    const lines = WORKFLOW.split('\n').filter((line) => /\$\{?GITHUB_SHA/.test(line));
+    assert.deepEqual(lines, []);
   });
 
   it('never reaches a script as pasted text', () => {

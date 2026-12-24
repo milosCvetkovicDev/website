@@ -200,8 +200,9 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   `playwright.live.config.ts`, which starts no server and shares no spec with
   `playwright.config.ts`. It targets the apex because a deployment's own URL is behind Vercel
   Authentication, so it can test the previous deployment when the alias has not moved yet; the
-  daily run covers that race and changes that reach the apex without a status (a rollback, a CLI
-  deploy). `analytics.spec.ts` asserts the tracker tag and its script's 200, a console without
+  daily run covers that race, changes that reach the apex without a status (a CLI deploy), and a
+  rollback, whether or not it sends the promotion event, which has not been observed.
+  `analytics.spec.ts` asserts the tracker tag and its script's 200, a console without
   errors or warnings, no `Set-Cookie`, cookie or storage entry, on desktop Chromium only; never a
   page-view beacon or the intake's CSP `connect-src`: the tracker sends nothing when
   `navigator.webdriver` is true. `markdown-negotiation.spec.ts` checks that the CDN keys on
