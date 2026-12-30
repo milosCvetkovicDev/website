@@ -202,8 +202,9 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with `playwright.live.config.ts`, which
   starts no server and shares no spec with `playwright.config.ts`. It targets the apex because a
   deployment's own URL is behind Vercel Authentication, so it can test the previous deployment when
-  the alias has not moved yet; the daily run covers that race, and a promotion by hand or a
-  rollback, whether or not either sends the promotion event, which has not been observed.
+  the alias has not moved yet. The daily run loads the site after that race, a promotion by hand or
+  a rollback, with the specs of `main`'s newest commit; whether either of the last two sends the
+  promotion event has not been observed.
   `analytics.spec.ts` asserts the tracker tag and its script's 200, a console without
   errors or warnings, no `Set-Cookie`, cookie or storage entry, on desktop Chromium only; never a
   page-view beacon or the intake's CSP `connect-src`: the tracker sends nothing when

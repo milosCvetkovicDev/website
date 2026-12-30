@@ -8986,7 +8986,7 @@
       "claim": "live-check.yml starts on Vercel's promotion event, a daily schedule and a manual dispatch, and on nothing else.",
       "check": {
         "path": ".github/workflows/live-check.yml",
-        "matches": "\\non:\\n  repository_dispatch:\\n    types: \\[vercel\\.deployment\\.promoted\\]\\n  schedule:\\n    - cron: '\\d+ \\d+ \\* \\* \\*'\\n  workflow_dispatch:\\n\\n"
+        "matches": "\\non:\\n  repository_dispatch:\\n    types: \\[vercel\\.deployment\\.promoted\\]\\n  schedule:\\n    - cron: '\\d+ \\d+ \\* \\* \\*'\\n  workflow_dispatch:\\n\\npermissions:"
       }
     },
     {

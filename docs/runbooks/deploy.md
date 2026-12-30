@@ -96,7 +96,7 @@ previews.
 | Build Command                         | leave unset; Vercel runs `turbo run build` scoped to `web` (see below) |
 | Output Directory                      | leave as the framework default                                         |
 | Production Branch                     | `main`                                                                 |
-| Auto-assign Custom Production Domains | Off once the site is live (see **Routine deployments**)                |
+| Auto-assign Custom Production Domains | Turn off once the site is live (last step of **Verify**)               |
 | `NEXT_PUBLIC_SITE_URL`                | `https://miloscvetkovic.dev` for Production and Preview                |
 
 Leave the build command unset. Because `turbo.json` sits at the repository root, Vercel detects
@@ -211,7 +211,7 @@ creating a project-wide bypass secret on first use (see **Not covered**).
   hash. Without the declaration a preview build and a production build of the same tree would share
   one cache entry on Vercel's remote cache, so production could be served a preview's headers.
 - Because `NEXT_PUBLIC_*` values are inlined at build time, editing the variable in Vercel has no
-  effect until a new deployment is built and promoted (**Routine deployments**).
+  effect until a new build, which for Production must also be promoted (**Routine deployments**).
 - Turborepo **remote caching** is off locally and in CI: there is no `.turbo/config.json` or
   `TURBO_TOKEN` in the repository, and nothing in this runbook depends on it. Vercel builds are the
   exception; they run `turbo run build` against Vercel's own remote cache automatically, without any
@@ -535,6 +535,9 @@ every pull request: `apps/web/e2e/accessibility.spec.ts` audits every page route
 schemes at the desktop viewport, and `apps/web/e2e/mobile/accessibility.spec.ts` audits both of these
 pages at rest on two phone viewports; either fails the `e2e` job on any violation.
 
+Last, on a new project: turn **Auto-assign Custom Production Domains** off (**Settings → Environments
+→ Production → Branch Tracking**), so that later merges wait for a promotion.
+
 ## Routine deployments
 
 - **Production, the merge**: merging a pull request into `main` builds a production deployment and
@@ -543,9 +546,12 @@ pages at rest on two phone viewports; either fails the `e2e` job on any violatio
   domains stay on the one marked **Current** ([ADR 0042](../adr/0042-release-by-promotion.md)).
   `.github/workflows/ci.yml` runs on the pull request; Vercel builds independently, so a green CI run
   does not guarantee a green Vercel build (see Troubleshooting).
-- **Production, the promotion**: the owner releases a staged deployment. In **Deployments**, open the
-  newest staged one at its own URL, which asks for a Vercel login, then choose **Promote** in its
-  `...` menu and confirm. From the CLI it is `vercel promote <deployment-url>`. Vercel moves the
+- **Production, the promotion**: the owner releases a staged deployment. In **Deployments**, take the
+  staged one whose commit you mean to release, normally `main`'s newest, and check that it is
+  **Ready**. The newest staged one is not always it: when a build failed or an old commit was rebuilt,
+  promoting that one can move the site backwards. After a rollback, read **Ending the rollback**
+  first. Open the deployment at its own URL, which asks for a Vercel login, then choose **Promote** in
+  its `...` menu and confirm. From the CLI it is `vercel promote <deployment-url>`. Vercel moves the
   domains without a rebuild, and everything merged up to that commit goes live together.
 - **After the promotion**: check that the dashboard marks the deployment **Current**, re-run the
   `curl` checks from Verify, and look for a `Live check` run named after the promoted commit in the
@@ -583,8 +589,9 @@ pages at rest on two phone viewports; either fails the `e2e` job on any violatio
   production deployment. `vercel redeploy` is "Rebuild and deploy a previous deployment" (CLI
   59.13.1): it rebuilds that deployment's own commit and takes no git ref, so it **cannot move
   production forward**. That rebuild, like a `vercel deploy --prod`, should wait for a promotion as
-  every production deployment does (not checked). If production is behind `main`, see **Catching
-  production up** below.
+  every production deployment does (not checked), so promote it to release the new value. A staged
+  build made before the change still has the old value. If production is behind `main`, build `main`
+  again instead and promote that: see **Catching production up** below.
 
 ### The years of experience in January
 
@@ -604,11 +611,13 @@ curl -s https://miloscvetkovic.dev/ | grep -o '[0-9]* years · 6 domains'
 
 ### Catching production up
 
-The live site is normally behind `main` until the next promotion. If `main`'s newest commit has a
-staged build that is **Ready**, promoting it is all there is to do (**Routine deployments**). If the
-build failed, start with its log (Troubleshooting). If there is none, because it was refused,
-cancelled or never created, `vercel redeploy` is the wrong tool: a refused commit has no deployment
-to redeploy. Create a new deployment from `main`, in order of preference:
+The live site is normally behind `main` until the next promotion. After a rollback it is behind on
+purpose: promote nothing until the revert or the fix is in the build (**Ending the rollback**).
+Otherwise, if `main`'s newest commit has a staged build that is **Ready**, promoting it is all there
+is to do (**Routine deployments**). If the build failed, start with its log (Troubleshooting). If
+there is none, first check below whether it was skipped on purpose. If it was refused, cancelled or
+never created instead, `vercel redeploy` is the wrong tool: a refused commit has no deployment to
+redeploy. Create a new deployment from `main`, in order of preference:
 
 1. **Push to `main`.** Merging the next pull request is one, and is usually already on its way.
 2. **A deploy hook**, the Path B sequence, which needs no commit:
@@ -630,6 +639,7 @@ is `main`'s newest. Neither is enough alone: a deployment has its commit before 
 vercel inspect <deployment-url>      # the status must be Ready
 vercel inspect <deployment-url> --logs 2>&1 | grep Cloning
 gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_page=1" --jq '.[0].sha'
+git fetch origin
 git rev-parse origin/main            # must equal the SHA above
 ```
 
@@ -643,7 +653,9 @@ the live commit too, unless a rollback came after it.
 `apps/web/vercel.json` can skip a build whose commit changes nothing the site is built from
 ([ADR 0016](../adr/0016-vercel-deployment-budget.md)), and a skipped merge looks exactly like a lost
 one in the deployment list. This says which it was: given the newest production build's commit, it
-exits 0 when that commit and `main` build byte-identical output, so the lag is deliberate:
+exits 0 when that commit and `main` build byte-identical output, so the lag is deliberate. That
+newest build then holds everything there is to release: if it is **Ready** and not **Current**,
+promote it.
 
 ```bash
 git fetch origin
@@ -740,11 +752,11 @@ promote a deployment that has been promoted before.
 select the deployment, then **Continue** → check the domains → **Confirm Rollback**. Then re-run the
 `curl` checks from Verify.
 
-**CLI**: `vercel rollback` needs the URL of the previous live deployment. Take it from the dashboard:
-the **Instant Rollback** dialog shows it, and in **Deployments** it is the newest one marked
-**Promoted**. Do not take it from `vercel ls`, whose newest entries are often staged builds. Called
-with no argument the command reports the status of a rollback already in progress; it does not start
-one.
+**CLI**: `vercel rollback` needs the URL of the previous live deployment. Take it from the **Instant
+Rollback** dialog in the dashboard. Do not take it from a list: the newest entries of `vercel ls` are
+often staged builds, and after an earlier rollback the newest deployment that was once live can be
+the faulty one. Called with no argument the command reports the status of a rollback already in
+progress; it does not start one.
 
 ```bash
 vercel rollback <deployment-url>   # point the domains back at that deployment
@@ -755,8 +767,8 @@ vercel rollback                    # status of the rollback just requested
 **Manage** on the same tile, or `vercel promote <deployment-url>`. Then, before the next merge, check
 that **Auto-assign Custom Production Domains** is still off (**Settings → Environments → Production →
 Branch Tracking**). Vercel documents that a rollback turns it off and that this promotion restores
-it; whether that also happens when it was already off is not known. If it is on, the next merge goes
-live by itself.
+it; whether that also happens when it was already off is not known. If it is on, turn it off before
+anything else is merged, or the next merge goes live by itself.
 
 Prefer `git revert` instead when:
 
@@ -813,7 +825,7 @@ Detail on the less obvious rows:
   missing variable is invisible everywhere, Production and
   Preview alike. Setting it for Preview to the same value changes nothing. The variable exists to
   make the origin explicit, not to change behaviour, and because the value is inlined at build
-  time, saving it in Vercel does nothing until a new build is promoted.
+  time, saving it in Vercel does nothing until a new build, promoted in the case of Production.
 - **Ignored build scripts.** A warning naming a package that `pnpm why -r <name>` does not find is
   the same stale `.modules.yaml` record, for a package the lockfile no longer resolves. The first
   Vercel deploys after the vite 8 migration can report `esbuild@0.27.2` that way: esbuild left the
@@ -881,7 +893,8 @@ all_except_custom_domains`. Observed on 2026-09-09: the per-deployment URL
   ([ADR 0005](../adr/0005-hosting-on-vercel.md), [ADR 0016](../adr/0016-vercel-deployment-budget.md)).
 - **No uptime monitoring or alerting.** Nothing will tell you the site is down, that a build of `main`
   is missing, or that a staged one waits for its promotion. The 2026-09-10 rate-limit outage went
-  unnoticed for over a day because nothing compared the two commits. The check for a missing build is
-  one command —
+  unnoticed for over a day because nothing compared the two commits. The check for a missing
+  deployment is one command —
   `gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_page=1" --jq '.[0].sha'`
-  against `git rev-parse origin/main` — and putting it on a schedule is a separate piece of work.
+  against `git rev-parse origin/main` — and putting it on a schedule is a separate piece of work. It
+  has not been checked with a staged build, and equal commits do not mean that the build succeeded.

@@ -7,8 +7,8 @@ run-name: Live check ${{ github.event.client_payload.git.sha || github.sha }}
 # twin apart, a browser getting the page and an agent the twin in either order (ADR 0030). The
 # specs are in apps/web/e2e-live. It runs when Vercel reports a promotion, every morning, and on
 # dispatch. Vercel has sent the promotion event for an automatic promotion; whether it sends one for
-# a promotion by hand or for a rollback has not been observed, and the morning run covers both
-# either way.
+# a promotion by hand or for a rollback has not been observed. The morning run loads the site after
+# either, but with the specs of main's newest commit (see Checkout below).
 #
 # It does not run on Vercel's deployment_status. A merge to main builds a staged production
 # deployment and leaves the site where it is until the owner promotes that build (ADR 0042), so if

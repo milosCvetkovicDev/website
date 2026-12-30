@@ -24,10 +24,10 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const WORKFLOW = readFileSync(join(ROOT, '.github/workflows/live-check.yml'), 'utf8').replace(
-  /\r\n/g,
-  '\n',
-);
+// Without the comments in the first column: they would end a block for `values`, and hide a key below.
+const WORKFLOW = readFileSync(join(ROOT, '.github/workflows/live-check.yml'), 'utf8')
+  .replace(/\r\n/g, '\n')
+  .replace(/^#.*\n/gm, '');
 const COMMIT = '${{ github.event.client_payload.git.sha || github.sha }}';
 
 /**
