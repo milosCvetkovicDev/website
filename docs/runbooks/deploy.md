@@ -550,8 +550,10 @@ pages at rest on two phone viewports; either fails the `e2e` job on any violatio
 - **After the promotion**: check that the dashboard marks the deployment **Current**, re-run the
   `curl` checks from Verify, and look for a `Live check` run named after the promoted commit in the
   Actions tab. An automatic promotion started one on 2026-12-30; a promotion by hand has not been seen
-  to. If none starts, or it ran before the domain moved, dispatch the workflow from `main`, provided
-  the promoted commit is still `main`'s newest.
+  to. If none starts, or it ran before the domain moved, dispatch the workflow from `main` while the
+  promoted commit is still `main`'s newest. Once `main` has moved on, check out the promoted commit,
+  run `pnpm install`, then
+  `pnpm --filter web exec playwright test --config playwright.live.config.ts`.
 - **The daily live check can fail on a healthy site**: it checks out `main`'s newest commit, whose
   routes and specs can be waiting for a promotion. Compare the commit in the run's name with the live
   one before looking for a fault.
@@ -603,9 +605,10 @@ curl -s https://miloscvetkovic.dev/ | grep -o '[0-9]* years · 6 domains'
 ### Catching production up
 
 The live site is normally behind `main` until the next promotion. If `main`'s newest commit has a
-staged build, promoting it is all there is to do (**Routine deployments**). If it has none, because
-the build was refused, cancelled or never created, `vercel redeploy` is the wrong tool: a refused
-commit has no deployment to redeploy. Create a new deployment from `main`, in order of preference:
+staged build that is **Ready**, promoting it is all there is to do (**Routine deployments**). If the
+build failed, start with its log (Troubleshooting). If there is none, because it was refused,
+cancelled or never created, `vercel redeploy` is the wrong tool: a refused commit has no deployment
+to redeploy. Create a new deployment from `main`, in order of preference:
 
 1. **Push to `main`.** Merging the next pull request is one, and is usually already on its way.
 2. **A deploy hook**, the Path B sequence, which needs no commit:
@@ -620,17 +623,19 @@ commit has no deployment to redeploy. Create a new deployment from `main`, in or
 
 3. **The dashboard**: **Deployments → Create Deployment**, branch `main`.
 
-Each of the three only makes a staged build. Confirm it with the commit that was cloned, not with the
-"Ready" badge, and then promote it:
+Each of the three only makes a staged build. Promote it once it is **Ready** and the commit it cloned
+is `main`'s newest. Neither is enough alone: a deployment has its commit before its build succeeds.
 
 ```bash
+vercel inspect <deployment-url>      # the status must be Ready
 vercel inspect <deployment-url> --logs 2>&1 | grep Cloning
 gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_page=1" --jq '.[0].sha'
 git rev-parse origin/main            # must equal the SHA above
 ```
 
-The `gh api` line should name the newest production build, staged or not, and so not the live commit
-(not checked with a staged build). The live deployment is the one the dashboard marks **Current**.
+The `gh api` line should name the newest production deployment, staged or not (not checked with a
+staged build). That is the live commit only when that build has been promoted. The live deployment is
+the one the dashboard marks **Current**.
 Once a promotion by hand is seen to start the live check, the newest run a promotion started names
 the live commit too, unless a rollback came after it.
 
@@ -663,7 +668,7 @@ reasoning, and the 2026-09-10 outage that prompted them, are in
 | A Dependabot branch                                                                       | no deployment is created at all                        | none       |
 | The first push of any other branch, whatever it changed                                   | builds: there is no earlier deployment to diff against | one        |
 | A later push to that branch, no build inputs changed since its last successful deployment | deployment created, build cancelled                    | one        |
-| Merge to `main`, no build inputs changed                                                  | builds, staged (production always builds)              | one        |
+| Merge to `main`, no build inputs changed                                                  | builds, staged (production is not skipped)             | one        |
 | Anything that changed a build input                                                       | builds                                                 | one        |
 
 The rows are read top to bottom, and **every row applies only to a commit whose own tree contains
@@ -689,8 +694,9 @@ either rule.
 - **The exit code is inverted**: `0` skips the build, `1` builds it. That is Vercel's contract. The
   script's header comment says so, and `pnpm test:scripts` runs the script as a process and asserts
   the exit status of both verdicts.
-- **Production always builds**, so that `main`'s newest commit has a build to promote. A newest
-  production deployment at `main`'s HEAD says that and nothing about the live site
+- **Production is not skipped by default**, so that `main`'s newest commit gets a build to promote. A
+  newest production deployment at `main`'s HEAD shows only that the deployment was created: check that
+  it is **Ready** before promoting it, and it says nothing about the live site
   ([ADR 0042](../adr/0042-release-by-promotion.md)). To let documentation-only merges skip as well, set
   `VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1` in the project's **Production** environment; then the newest
   build can legitimately lag `main` and the `git diff --quiet` command under **Catching production
@@ -730,23 +736,27 @@ and cannot fail on compilation. Environment variables stay as they were built. O
 only target is the immediately previous live deployment. Promoting is not a way back: Vercel does not
 promote a deployment that has been promoted before.
 
-**Dashboard**: the project's overview → **Instant Rollback** on the Production Deployment tile → check
-the deployment and the domains → **Confirm Rollback**. Then re-run the `curl` checks from Verify.
+**Dashboard**: the project's overview → **Instant Rollback** on the Production Deployment tile →
+select the deployment, then **Continue** → check the domains → **Confirm Rollback**. Then re-run the
+`curl` checks from Verify.
 
-**CLI**: `vercel rollback` needs the deployment to go back to. Called with no argument it reports the
-status of a rollback already in progress; it does not start one.
+**CLI**: `vercel rollback` needs the URL of the previous live deployment. Take it from the dashboard:
+the **Instant Rollback** dialog shows it, and in **Deployments** it is the newest one marked
+**Promoted**. Do not take it from `vercel ls`, whose newest entries are often staged builds. Called
+with no argument the command reports the status of a rollback already in progress; it does not start
+one.
 
 ```bash
-vercel ls                          # deployments, newest first; staged ones were never live
 vercel rollback <deployment-url>   # point the domains back at that deployment
 vercel rollback                    # status of the rollback just requested
 ```
 
-**Ending the rollback** is a promotion: **Manage** on the same tile, or `vercel promote
-<deployment-url>`. Then, before the next merge, check that **Auto-assign Custom Production Domains** is
-still off (**Settings → Environments → Production → Branch Tracking**). Vercel documents that a
-rollback turns it off and that this promotion restores it; whether that also happens when it was
-already off is not known. If it is on, the next merge goes live by itself.
+**Ending the rollback** means promoting a staged build that was never live, normally the revert's:
+**Manage** on the same tile, or `vercel promote <deployment-url>`. Then, before the next merge, check
+that **Auto-assign Custom Production Domains** is still off (**Settings → Environments → Production →
+Branch Tracking**). Vercel documents that a rollback turns it off and that this promotion restores
+it; whether that also happens when it was already off is not known. If it is on, the next merge goes
+live by itself.
 
 Prefer `git revert` instead when:
 
@@ -757,7 +767,8 @@ Prefer `git revert` instead when:
 
 A revert reaches the site only after its own promotion. Use a rollback to stop the bleeding
 immediately, then follow it with a `git revert` pull request and promote its build, so the branch and
-the live site agree.
+the live site agree. That promotion ends the rollback and can switch auto-assignment back on, so check
+the setting right after it, as above.
 
 ## Troubleshooting
 

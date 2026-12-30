@@ -162,7 +162,7 @@ Always finish with `pnpm lint`.
   and build output; they are a partial backstop, and the Gotchas below are the rule.
 - A PostToolUse hook runs `pnpm exec prettier --write` on files written inside `$CLAUDE_PROJECT_DIR`
   whose extension is `.ts .tsx .js .jsx .mjs .cjs .json .md .css .yml .yaml`, so do not hand-format
-  those. Other extensions, `.mdx` and `.svg` among them, are left exactly as written. The
+  those. Other extensions, `.mdx` and `.svg` among them, are left as written. The
   Prettier call ends in `|| true`, so a formatting failure is silent and only surfaces at
   `pnpm format:check`.
 - `.claude/agents/ui-reviewer.md` is a read-only review agent for `apps/web/src/components`, `app`
@@ -174,16 +174,16 @@ Always finish with `pnpm lint`.
   check on the head commit is green before calling the work done
   (`.claude/skills/open-pr/SKILL.md`).
 - Never squash-merge without the owner's explicit approval. An automated session may do so on its own
-  pull request only when this repository's merge gate passes, and there is no such gate yet, so
-  every merge needs that approval.
+  pull request only when this repository's merge gate passes; there is none yet, so every
+  merge needs that approval.
 - Long-running work keeps a checkpoint, `.agent-state/<task-id>.json`, in the shape
   `scripts/agent-state.schema.json` defines: write it before the first step, update it after every
   commit, push, pull request or check result, and on resuming act on the contradictions that
   `scripts/agent-resume.sh` reports before anything else (`claude-code-config.md` has the rest).
   `git worktree remove` deletes a worktree's `.agent-state` without asking: copy out what is needed.
 - Before opening a pull request, work the checklist in `.github/pull_request_template.md`, which
-  lists every gate in CI order. Paste the commands and their real output into its Verification
-  section.
+  lists every gate in CI order: keep no second copy here. Paste the commands and their real output
+  into its Verification section.
 - A reviewer other than the author reads the diff before it is merged: a person, or a review agent
   such as `ui-reviewer` for components. Findings go in the pull request's Review section.
 - UI changes get Playwright screenshots of the affected section in light, dark and mobile
@@ -205,7 +205,7 @@ Always finish with `pnpm lint`.
 - Read `docs/adr/0017-ai-discoverability-policy.md` before adding any AI-facing or machine-readable
   file (`llms.txt`, `.well-known`, crawler rules, JSON-LD types): a refused one needs a record
   superseding it and its assertion deleted from `scripts/ai-refusals.test.mjs`.
-- `docs/runbooks` — operational procedures. `docs/runbooks/deploy.md` is the deployment procedure.
+- `docs/runbooks` — operational procedures. `deploy.md` there is the deployment procedure.
 - `README.md` addresses a reader landing on GitHub; this file addresses an agent about to change
   code. Keep them consistent without duplicating each other.
 

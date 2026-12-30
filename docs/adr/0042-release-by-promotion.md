@@ -47,11 +47,11 @@ event, once a day and on a manual dispatch. It has no `deployment_status` trigge
 success for a staged build, that trigger would test the old site after every merge.
 
 This supersedes one rule of ADR 0016: that the newest production deployment's commit being equal to
-`main`'s HEAD is a health check of the live site. The equality now says that `main`'s newest commit
-has a build that can be promoted, not that visitors get it. The rest of 0016 stands: Dependabot
-branches never deploy, a preview with no changed build input is skipped, the script builds when it
-cannot tell, and production always builds by default, now so that there is always a build of
-`main`'s newest commit to promote.
+`main`'s HEAD is a health check of the live site. The equality now shows only that a deployment was
+created for `main`'s newest commit. Its build can still fail, so it has to be Ready before it is
+promoted, and visitors get it only after that. The rest of 0016 stands: Dependabot branches never deploy, a
+preview with no changed build input is skipped, the script builds when it cannot tell, and production
+is not skipped by default, now so that `main`'s newest commit gets a build to promote.
 
 ## Consequences
 
