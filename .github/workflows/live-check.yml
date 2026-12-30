@@ -1,20 +1,30 @@
 name: Live check
+run-name: Live check ${{ github.event.client_payload.git.sha || github.sha }}
 
 # Loads every route of the live site and checks what only a Vercel deployment can show: each page
 # loads the Web Analytics tracker, the page's request for that script answers 200, the console logs
 # no error or warning, and nothing is stored (ADR 0026); and the CDN keeps a page and its Markdown
 # twin apart, a browser getting the page and an agent the twin in either order (ADR 0030). The
-# specs are in apps/web/e2e-live. It runs after Vercel reports a production deployment ready,
-# every morning (an Instant Rollback, a promotion or a CLI deploy can change what the apex serves
-# without a status reaching GitHub), and on dispatch.
+# specs are in apps/web/e2e-live. It runs after Vercel reports a production deployment ready, when
+# Vercel reports a promotion, every morning (a CLI deploy can change what the apex serves without
+# a status reaching GitHub; whether a rollback sends the promotion event has not been observed, and
+# the morning run covers it either way), and on dispatch. A production deployment that Vercel
+# promotes automatically may report both, and is then checked twice, one run at a time.
+#
+# For a promotion GitHub runs main's copy of this file, with main's newest commit as github.sha.
+# The promoted commit is in the event's payload, so the run's name, the checkout and the issue
+# take it from there.
 #
 # None of it is a required check. Vercel reports a deployment_status for every deployment, previews
-# included, and GitHub runs this file as it stands at the deployed commit, a pull request branch's
-# copy for a preview; the job is skipped unless the status is a successful Production one, so a
-# pull request's commits list it as skipped. It holds no secret. It tests the public apex, not the
-# deployment that triggered it, whose own URL sits behind Vercel Authentication.
+# included, and GitHub answers each with this file as it stands at the deployed commit, a pull
+# request branch's copy for a preview; the job is skipped unless the status is a successful
+# Production one, so a pull request's commits list it as skipped. It holds no secret. It tests the
+# public apex, not the deployment that triggered it, whose own URL sits behind Vercel
+# Authentication.
 on:
   deployment_status:
+  repository_dispatch:
+    types: [vercel.deployment.promoted]
   schedule:
     - cron: '23 6 * * *'
   workflow_dispatch:
@@ -46,10 +56,14 @@ jobs:
       issues: write
     steps:
       - name: Checkout
-        # On deployment_status this is the deployed commit, so the routes are the ones it deployed;
-        # the apex can still serve the previous deployment for a moment (the daily run covers that).
+        # The promoted commit on a promotion and the deployed one on deployment_status, so the routes
+        # are the ones it deployed; the apex can still serve the previous deployment for a moment
+        # (the daily run covers that). The schedule and a manual run check out github.sha, which on
+        # the schedule is main's newest commit. The specs are that commit's too: promoting an old
+        # commit brings back what main has since fixed in them, and can fail on a healthy site.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.client_payload.git.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up pnpm (version from package.json#packageManager)
@@ -80,18 +94,20 @@ jobs:
           retention-days: 14
 
       - name: Open or update an issue
-        # A deployment_status or scheduled run has no human actor to notify, so a failure files an
-        # issue, or comments on the open one. A dispatch reports to whoever started it.
+        # A failure files an issue, or comments on the open one, except on a manual dispatch, which
+        # reports to whoever started it. CHECKED_SHA is the commit checked out above; it comes from
+        # the event, so the script reads it as a variable.
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          CHECKED_SHA: ${{ github.event.client_payload.git.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title='Live check failed on the production site'
           open=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | .[0].number // empty")
-          body="The live check failed on $GITHUB_SHA: $RUN_URL"
+          body="The live check failed on $CHECKED_SHA (the specs are that commit's own): $RUN_URL"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "$body"
           else
