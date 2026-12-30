@@ -197,8 +197,9 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   waiting. On a promotion GitHub runs `main`'s copy of the workflow with `main`'s newest commit as
   `github.sha`, so the run's name, the checkout and the issue take the promoted commit from
   `client_payload.git.sha`, and fall back to `github.sha`, which every other event uses. The specs
-  are the checked commit's own, so a run for a promoted commit older than the specs fails without
-  testing the site. It runs `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with
+  are the checked commit's own, so a run for an old promoted commit can fail on a healthy site: it
+  lacks the specs, or has them without what `main` has since fixed. The issue says whose specs they
+  are. The job runs `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with
   `playwright.live.config.ts`, which starts no server and shares no spec with
   `playwright.config.ts`. It targets the apex because a deployment's own URL is behind Vercel
   Authentication, so it can test the previous deployment when the alias has not moved yet; the

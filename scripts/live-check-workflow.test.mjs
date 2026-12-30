@@ -259,7 +259,10 @@ describe('the commit a run is about', () => {
   it('is named in the issue a failure files, through the environment', () => {
     const issue = step('Open or update an issue');
     assert.equal(value(under(issue, 'env'), 10, 'CHECKED_SHA'), COMMIT);
-    assert.match(value(issue, 8, 'run'), /^ *body="The live check failed on \$CHECKED_SHA: /m);
+    assert.match(
+      value(issue, 8, 'run'),
+      /^ *body="The live check failed on \$CHECKED_SHA \(the specs are that commit's own\): /m,
+    );
   });
 
   it('files that issue on every event but a manual run', () => {
