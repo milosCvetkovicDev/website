@@ -53,7 +53,7 @@ ETag per representation keep a downstream cache from handing the twin to a brows
 `src/test/next-config.test.ts` pins the rules through `unstable_getResponseFromNextConfig` and
 fails when the negotiated routes and the twin handlers under `src/app` differ;
 `e2e/markdown-negotiation.spec.ts` checks them on the wire, `Vary: Accept` included, and
-`e2e-live/markdown-negotiation.spec.ts`, run by the live check after every production deployment
+`e2e-live/markdown-negotiation.spec.ts`, run by the live check when Vercel reports a promotion
 and daily, checks that Vercel's CDN keeps the two apart and that a cache downstream could not hand
 the twin to a browser: `Accept` in the Markdown answer's `Vary`, or forced revalidation under an
 ETag of its own that the site answers with the other representation
@@ -130,7 +130,8 @@ ETag of its own that the site answers with the other representation
   `claude-code-config.md`).
 - The site is live at `https://miloscvetkovic.dev` since 2026-09-09: Vercel project `portfolio`,
   production from `main`, DNS at Namecheap (`docs/runbooks/deploy.md` has the records and the
-  rollback). Merging to `main` deploys; there is no manual step.
+  rollback). Merging to `main` only builds a staged production deployment; the site moves when the
+  owner promotes it (ADR 0042).
 - `vercel deploy` from the repository root uploads the working tree as filtered by `.vercelignore`
   plus the CLI's built-in list, never `.gitignore`. Mirror new `.gitignore` entries there; without it
   the 1.9 GB `.turbo` cache goes up and the upload fails. Per-deployment and branch `*.vercel.app`

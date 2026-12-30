@@ -136,9 +136,9 @@ export function decide({ vercelEnv, commitRef, diff, allowProductionSkip = false
       return {
         build: true,
         reason:
-          'a production deployment always builds, so the live commit stays equal to `main`. Set ' +
-          'VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1 in the Production environment to let documentation-' +
-          'only merges skip.',
+          "a production deployment always builds, so that `main`'s newest commit has a build to " +
+          'promote. Set VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1 in the Production environment to let ' +
+          'documentation-only merges skip.',
       };
     }
   }

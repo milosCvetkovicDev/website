@@ -3940,6 +3940,23 @@
       }
     },
     {
+      "id": "runbook-deploy-link-adr-0042-release-by-promotion",
+      "doc": "docs/runbooks/deploy.md",
+      "anchor": "](../adr/0042-release-by-promotion.md)",
+      "claim": "The link to ../adr/0042-release-by-promotion.md resolves to a file in the repository.",
+      "method": "file-line",
+      "evaluation": "live",
+      "covers": [
+        {
+          "kind": "link",
+          "token": "../adr/0042-release-by-promotion.md"
+        }
+      ],
+      "check": {
+        "path": "docs/adr/0042-release-by-promotion.md"
+      }
+    },
+    {
       "id": "runbook-deploy-link-adr-0016-vercel-deployment-budget",
       "doc": "docs/runbooks/deploy.md",
       "anchor": "](../adr/0016-vercel-deployment-budget.md)",
@@ -5939,24 +5956,24 @@
       "anchor": "| 0016 |",
       "method": "config-value",
       "evaluation": "live",
-      "claim": "ADR 0016's record carries the status line \"Accepted\".",
+      "claim": "ADR 0016's record carries the status line \"Superseded by ADR-0042\".",
       "check": {
         "file": "docs/adr/0016-vercel-deployment-budget.md",
         "regex": "^## Status\\n\\n([^\\n]+)",
-        "equals": "Accepted"
+        "equals": "Superseded by ADR-0042"
       }
     },
     {
       "id": "adr-index-0016-cell-status",
       "doc": "docs/adr/README.md",
       "anchor": "| 0016 |",
-      "claim": "The index row for ADR 0016 gives the record's status line, \"Accepted\" (ADR 0012: the status in the record and in the index must agree).",
+      "claim": "The index row for ADR 0016 gives the record's status line, \"Superseded by ADR-0042\" (ADR 0012: the status in the record and in the index must agree).",
       "method": "config-value",
       "evaluation": "live",
       "check": {
         "file": "docs/adr/README.md",
         "regex": "^\\| 0016 \\|[^\\n]*?\\| ([^|\\n]+?)\\s*\\| \\d{4}-\\d\\d-\\d\\d \\|$",
-        "equals": "Accepted"
+        "equals": "Superseded by ADR-0042"
       }
     },
     {
@@ -8697,6 +8714,16 @@
       "check": { "path": "docs/adr/0038-playwright-held-below-1-64.md" }
     },
     {
+      "id": "adr-readme-link-0042-release-by-promotion",
+      "doc": "docs/adr/README.md",
+      "anchor": "](0042-release-by-promotion.md)",
+      "claim": "The link to 0042-release-by-promotion.md resolves to a file in the repository.",
+      "method": "file-line",
+      "evaluation": "live",
+      "covers": [{ "kind": "link", "token": "0042-release-by-promotion.md" }],
+      "check": { "path": "docs/adr/0042-release-by-promotion.md" }
+    },
+    {
       "id": "adr-index-0037-status",
       "doc": "docs/adr/README.md",
       "anchor": "| 0037 |",
@@ -8851,6 +8878,126 @@
         "regex": "^\\| 0038 \\| \\[(.+?)\\]\\(0038-",
         "equals": "Hold @playwright/test below 1.64 until mobile-safari passes on it"
       }
+    },
+    {
+      "id": "adr-index-0042-status",
+      "doc": "docs/adr/README.md",
+      "anchor": "| 0042 |",
+      "method": "config-value",
+      "evaluation": "live",
+      "claim": "ADR 0042's record carries the status line \"Accepted\".",
+      "check": {
+        "file": "docs/adr/0042-release-by-promotion.md",
+        "regex": "^## Status\\n\\n([^\\n]+)",
+        "equals": "Accepted"
+      }
+    },
+    {
+      "id": "adr-index-0042-cell-status",
+      "doc": "docs/adr/README.md",
+      "anchor": "| 0042 |",
+      "method": "config-value",
+      "evaluation": "live",
+      "claim": "The index row for ADR 0042 gives the record's status line, \"Accepted\" (ADR 0012: the status in the record and in the index must agree).",
+      "check": {
+        "file": "docs/adr/README.md",
+        "regex": "^\\| 0042 \\|[^\\n]*?\\| ([^|\\n]+?)\\s*\\| \\d{4}-\\d\\d-\\d\\d \\|$",
+        "equals": "Accepted"
+      }
+    },
+    {
+      "id": "adr-index-0042-date",
+      "doc": "docs/adr/README.md",
+      "anchor": "| 0042 |",
+      "method": "config-value",
+      "evaluation": "live",
+      "claim": "ADR 0042's record carries the Date \"2026-12-30\".",
+      "check": {
+        "file": "docs/adr/0042-release-by-promotion.md",
+        "regex": "^## Date\\n\\n(\\d{4}-\\d\\d-\\d\\d)",
+        "equals": "2026-12-30"
+      }
+    },
+    {
+      "id": "adr-index-0042-cell-date",
+      "doc": "docs/adr/README.md",
+      "anchor": "| 0042 |",
+      "method": "config-value",
+      "evaluation": "live",
+      "claim": "The index row for ADR 0042 gives the record's Date, \"2026-12-30\" (the date in the record and in the index must agree).",
+      "check": {
+        "file": "docs/adr/README.md",
+        "regex": "^\\| 0042 \\|[^\\n]*\\| (\\d{4}-\\d\\d-\\d\\d) \\|$",
+        "equals": "2026-12-30"
+      }
+    },
+    {
+      "id": "adr-index-0042-title",
+      "doc": "docs/adr/README.md",
+      "anchor": "| 0042 |",
+      "method": "config-value",
+      "evaluation": "live",
+      "claim": "ADR 0042's record carries the H1 title \"A merge to `main` builds a staged deployment, and the owner promotes it to release it\".",
+      "check": {
+        "file": "docs/adr/0042-release-by-promotion.md",
+        "regex": "^# \\d{4}\\. (.+)$",
+        "equals": "A merge to `main` builds a staged deployment, and the owner promotes it to release it"
+      }
+    },
+    {
+      "id": "adr-index-0042-cell-title",
+      "doc": "docs/adr/README.md",
+      "anchor": "| 0042 |",
+      "method": "config-value",
+      "evaluation": "live",
+      "claim": "The index row for ADR 0042 gives the record's H1 title, \"A merge to `main` builds a staged deployment, and the owner promotes it to release it\" (the title in the record and in the index must agree).",
+      "check": {
+        "file": "docs/adr/README.md",
+        "regex": "^\\| 0042 \\| \\[(.+?)\\]\\(0042-",
+        "equals": "A merge to `main` builds a staged deployment, and the owner promotes it to release it"
+      }
+    },
+    {
+      "id": "adr-0042-link-0016-vercel-deployment-budget",
+      "doc": "docs/adr/0042-release-by-promotion.md",
+      "anchor": "](0016-vercel-deployment-budget.md)",
+      "claim": "The link to 0016-vercel-deployment-budget.md resolves to a file in the repository.",
+      "method": "file-line",
+      "evaluation": "live",
+      "covers": [{ "kind": "link", "token": "0016-vercel-deployment-budget.md" }],
+      "check": { "path": "docs/adr/0016-vercel-deployment-budget.md" }
+    },
+    {
+      "id": "adr-0042-link-runbooks-deploy",
+      "doc": "docs/adr/0042-release-by-promotion.md",
+      "anchor": "](../runbooks/deploy.md)",
+      "claim": "The link to ../runbooks/deploy.md resolves to a file in the repository.",
+      "method": "file-line",
+      "evaluation": "live",
+      "covers": [{ "kind": "link", "token": "../runbooks/deploy.md" }],
+      "check": { "path": "docs/runbooks/deploy.md" }
+    },
+    {
+      "id": "adr-0042-live-check-triggers",
+      "doc": "docs/adr/0042-release-by-promotion.md",
+      "anchor": "It has no `deployment_status` trigger",
+      "method": "file-line",
+      "evaluation": "live",
+      "claim": "live-check.yml starts on Vercel's promotion event, a daily schedule and a manual dispatch, and on nothing else.",
+      "check": {
+        "path": ".github/workflows/live-check.yml",
+        "matches": "\\non:\\n  repository_dispatch:\\n    types: \\[vercel\\.deployment\\.promoted\\]\\n  schedule:\\n    - cron: '\\d+ \\d+ \\* \\* \\*'\\n  workflow_dispatch:\\n\\npermissions:"
+      }
+    },
+    {
+      "id": "adr-0016-link-0042-release-by-promotion",
+      "doc": "docs/adr/0016-vercel-deployment-budget.md",
+      "anchor": "](0042-release-by-promotion.md)",
+      "claim": "The link to 0042-release-by-promotion.md resolves to a file in the repository.",
+      "method": "file-line",
+      "evaluation": "live",
+      "covers": [{ "kind": "link", "token": "0042-release-by-promotion.md" }],
+      "check": { "path": "docs/adr/0042-release-by-promotion.md" }
     },
     {
       "id": "adr-0037-link-0019-next-agent-rules-disabled",

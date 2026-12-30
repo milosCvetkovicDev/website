@@ -56,4 +56,5 @@ Run every node or pnpm command after `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/n
    - Never `gh pr update-branch --rebase` (it strips the signatures `main` requires); rebase locally
      and `git push --force-with-lease`. Never force-push `main`.
 9. **Report and stop.** Give the PR URL, the head SHA the checks passed on, and the review triage.
-   Do not merge; squash-merging is the user's call.
+   Do not merge: every merge needs the owner's explicit approval until this repository has a merge
+   gate (`CLAUDE.md`). A merge only builds a staged deployment; the owner promotes it to release it.
