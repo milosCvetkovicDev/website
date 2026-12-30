@@ -71,6 +71,21 @@ function value(text, indent, key) {
 }
 
 /**
+ * Every key at the given indentation, without its quotes. A line there that is neither a comment nor
+ * a plain `key:` comes back whole, so that a comparison fails on it.
+ *
+ * @param {string} text
+ * @param {number} indent
+ */
+function keys(text, indent) {
+  const lines = text.matchAll(new RegExp(`^ {${indent}}([^\\s#].*)$`, 'gm'));
+  return [...lines].map(([, line]) => {
+    const key = line.match(/^(.+?)\s*:(?:\s|$)/)?.[1] ?? line;
+    return key.replace(/^(['"])(.*)\1$/, '$2');
+  });
+}
+
+/**
  * A step of the job by its name, as text.
  *
  * @param {string} name
@@ -186,8 +201,11 @@ describe('when the live check runs', () => {
   });
 
   it('starts on a promotion, the schedule and a dispatch, and on no deployment status', () => {
-    const names = [...triggers().matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]);
-    assert.deepEqual(names.sort(), ['repository_dispatch', 'schedule', 'workflow_dispatch']);
+    assert.deepEqual(keys(triggers(), 2).sort(), [
+      'repository_dispatch',
+      'schedule',
+      'workflow_dispatch',
+    ]);
   });
 
   it('runs once a day', () => {
@@ -196,11 +214,8 @@ describe('when the live check runs', () => {
 
   it('runs its one job for each of them, with no condition that could skip it', () => {
     const jobs = `  ${value(WORKFLOW, 0, 'jobs')}`;
-    assert.deepEqual(
-      [...jobs.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]),
-      ['live'],
-    );
-    assert.deepEqual(values(jobs, 4, 'if'), []);
+    assert.deepEqual(keys(jobs, 2), ['live']);
+    assert.ok(!keys(jobs, 4).includes('if'), 'the job has an `if`');
   });
 
   it('checks the site on every one of those runs, and fails when the check does', () => {
