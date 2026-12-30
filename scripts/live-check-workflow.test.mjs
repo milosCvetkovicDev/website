@@ -7,7 +7,9 @@
 //     job's `if` admits it while still skipping previews and failed deployments;
 //   - the run's name, the checkout and the issue a failure files all take the commit from the
 //     event's payload, and github.sha only when the payload has none;
-//   - the payload reaches the shell through `env:`, never as text pasted into a script.
+//   - the payload reaches the shell through `env:`, never as text pasted into a script;
+//   - the step that checks the site has no condition of its own, and a failure files an issue on
+//     every event but a manual run.
 // The action pins are left out: Dependabot moves them.
 //
 // The repository has no YAML parser at the root, and the workflow is plain enough to split by
@@ -81,9 +83,17 @@ function step(name) {
 }
 
 /**
+ * The lines under one of a step's keys, such as `with` or `env`, as text.
+ *
+ * @param {string} text
+ * @param {string} key
+ */
+const under = (text, key) => `          ${value(text, 8, key)}`;
+
+/**
  * The value of an expression made of `github.` lookups, quoted strings, `==`, `!=`, `&&`, `||` and
- * parentheses. Anything else throws. As on GitHub, a missing property is null, strings compare
- * without case, and `&&` and `||` return one of their operands.
+ * parentheses. Anything else throws. As on GitHub, a missing property is null, null equals
+ * the empty string, strings compare without case, and `&&` and `||` return one of their operands.
  *
  * @param {string} expression
  * @param {Record<string, unknown>} github
@@ -121,7 +131,7 @@ function evaluate(expression, github) {
     if (!equal && !take('!=')) return left;
     const right = operand();
     /** @param {unknown} side */
-    const fold = (side) => (typeof side === 'string' ? side.toLowerCase() : side);
+    const fold = (side) => (typeof side === 'string' ? side.toLowerCase() : (side ?? ''));
     return (fold(left) === fold(right)) === equal;
   };
   const both = () => {
@@ -204,10 +214,21 @@ describe('when the live check runs', () => {
       ['a successful Preview status', status('success', 'Preview'), false],
       ['a failed Production status', status('failure', 'Production'), false],
       ['a pending Production status', status('pending', 'Production'), false],
+      ['a Production status in error', status('error', 'Production'), false],
+      ['a Production status in progress', status('in_progress', 'Production'), false],
+      ['a successful status of another environment', status('success', 'Staging'), false],
     ];
     for (const [name, github, runs] of cases) {
       assert.equal(Boolean(evaluate(condition, github)), runs, name);
     }
+  });
+
+  it('checks the site on every one of those runs, and fails when the check does', () => {
+    const check = step('Check the live site');
+    assert.match(value(check, 8, 'run'), /playwright test --config playwright\.live\.config\.ts$/);
+    assert.deepEqual(values(check, 8, 'if'), []);
+    assert.deepEqual(values(WORKFLOW, 8, 'continue-on-error'), []);
+    assert.deepEqual(values(WORKFLOW, 4, 'continue-on-error'), []);
   });
 });
 
@@ -219,18 +240,25 @@ describe('the commit a run is about', () => {
     assert.equal(render(COMMIT, DISPATCH), 'chosen');
   });
 
+  it("is main's newest when a promotion's payload names none", () => {
+    for (const client_payload of [null, {}, { git: null }, { git: { sha: '' } }]) {
+      const github = { ...PROMOTION, event: { ...PROMOTION.event, client_payload } };
+      assert.equal(render(COMMIT, github), 'newest-on-main');
+    }
+  });
+
   it('is in the name of the run', () => {
     assert.equal(value(WORKFLOW, 0, 'run-name'), `Live check ${COMMIT}`);
   });
 
   it('is the one checked out', () => {
     assert.equal(WORKFLOW.split('uses: actions/checkout@').length - 1, 1);
-    assert.equal(value(step('Checkout'), 10, 'ref'), COMMIT);
+    assert.equal(value(under(step('Checkout'), 'with'), 10, 'ref'), COMMIT);
   });
 
   it('is named in the issue a failure files, through the environment', () => {
     const issue = step('Open or update an issue');
-    assert.equal(value(issue, 10, 'CHECKED_SHA'), COMMIT);
+    assert.equal(value(under(issue, 'env'), 10, 'CHECKED_SHA'), COMMIT);
     assert.match(value(issue, 8, 'run'), /^ *body="The live check failed on \$CHECKED_SHA: /m);
   });
 
@@ -255,6 +283,12 @@ describe('the commit a run is about', () => {
 });
 
 describe('the evaluator these tests use', () => {
+  it('takes a missing property for the empty string, as GitHub does', () => {
+    assert.equal(evaluate("github.event.client_payload.git.ref == ''", SCHEDULE), true);
+    assert.equal(evaluate("github.event.client_payload.git.ref != ''", SCHEDULE), false);
+    assert.equal(evaluate("github.event.client_payload.git.sha == ''", PROMOTION), false);
+  });
+
   it('fails on anything it does not understand', () => {
     for (const expression of [
       '',

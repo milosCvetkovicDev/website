@@ -35,8 +35,8 @@ file matching `paths`; `CLAUDE.md` keeps the summary and the index of rules.
   times into `.verify`), and the `node:test` suites that `pnpm test:scripts` runs, one for each of
   those fifteen plus `docs-drift-workflow.test.mjs`, `ci-workflow.test.mjs` (`ci.yml`'s two
   required jobs and the `e2e` job's apt archive cache, whose scripts it runs against stubs),
-  `live-check-workflow.test.mjs` (`live-check.yml`'s triggers, its job's `if`, and the commit a run
-  names and checks out),
+  `live-check-workflow.test.mjs` (`live-check.yml`'s triggers, its job's `if`, the commit a run
+  names and checks out, and when a failure files an issue),
   `ai-refusals.test.mjs`, `commitlint-config.test.mjs`, `claude-hooks.test.mjs` (the session
   hooks in `.claude/hooks`), `claude-guards.test.mjs` (the PreToolUse guards in
   `.claude/settings.json`; it needs `jq` on `PATH` and fails without it, which the CI runner meets
@@ -193,10 +193,12 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   `production_environment` is false on Vercel's deployments), a promotion, a schedule or a
   dispatch, so every preview deployment leaves a skipped `Live site` entry on its commit. A
   production deployment that Vercel promotes automatically may send both events and be checked
-  twice; the `live-check` concurrency group runs one at a time. On a promotion GitHub runs `main`'s
-  copy of the workflow with `main`'s newest commit as `github.sha`, so the run's name, the checkout
-  and the issue take the promoted commit from `client_payload.git.sha`, and `github.sha` on every
-  other event. It runs `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with
+  twice; the `live-check` concurrency group runs one at a time, and a newer run replaces one still
+  waiting. On a promotion GitHub runs `main`'s copy of the workflow with `main`'s newest commit as
+  `github.sha`, so the run's name, the checkout and the issue take the promoted commit from
+  `client_payload.git.sha`, and fall back to `github.sha`, which every other event uses. The specs
+  are the checked commit's own, so a promotion of a commit older than the specs fails without
+  testing the site. It runs `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with
   `playwright.live.config.ts`, which starts no server and shares no spec with
   `playwright.config.ts`. It targets the apex because a deployment's own URL is behind Vercel
   Authentication, so it can test the previous deployment when the alias has not moved yet; the
