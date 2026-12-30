@@ -35,8 +35,8 @@ file matching `paths`; `CLAUDE.md` keeps the summary and the index of rules.
   times into `.verify`), and the `node:test` suites that `pnpm test:scripts` runs, one for each of
   those fifteen plus `docs-drift-workflow.test.mjs`, `ci-workflow.test.mjs` (`ci.yml`'s two
   required jobs and the `e2e` job's apt archive cache, whose scripts it runs against stubs),
-  `live-check-workflow.test.mjs` (`live-check.yml`'s triggers, its job's `if`, the commit a run
-  names and checks out, and when a failure files an issue),
+  `live-check-workflow.test.mjs` (`live-check.yml`'s triggers, that its job has no `if`, the
+  commit a run names and checks out, and when a failure files an issue),
   `ai-refusals.test.mjs`, `commitlint-config.test.mjs`, `claude-hooks.test.mjs` (the session
   hooks in `.claude/hooks`), `claude-guards.test.mjs` (the PreToolUse guards in
   `.claude/settings.json`; it needs `jq` on `PATH` and fails without it, which the CI runner meets
@@ -186,25 +186,24 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   also posted as a review thread, though, and the resolved-threads rule below blocks the merge until
   that thread is resolved: GitHub resolves it once the flagged code changes, and a writer can
   resolve it by hand or dismiss the alert.
-- `.github/workflows/live-check.yml` runs on Vercel's `deployment_status` events, on its
-  `repository_dispatch` event `vercel.deployment.promoted`, daily at 06:23 UTC and on manual
-  dispatch, and none of its jobs is a required check. Its one job, `Live site`, is skipped unless
-  the event is a successful `Production` status (GitHub's environment name, exactly;
-  `production_environment` is false on Vercel's deployments), a promotion, a schedule or a
-  dispatch, so every preview deployment leaves a skipped `Live site` entry on its commit. A
-  production deployment that Vercel promotes automatically may send both events and be checked
-  twice; the `live-check` concurrency group runs one at a time, and a newer run replaces one still
-  waiting. On a promotion GitHub runs `main`'s copy of the workflow with `main`'s newest commit as
-  `github.sha`, so the run's name, the checkout and the issue take the promoted commit from
-  `client_payload.git.sha`, and fall back to `github.sha`, which every other event uses. The specs
-  are the checked commit's own, so a run for an old promoted commit can fail on a healthy site: it
-  lacks the specs, or has them without what `main` has since fixed. The issue says whose specs they
-  are. The job runs `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with
-  `playwright.live.config.ts`, which starts no server and shares no spec with
-  `playwright.config.ts`. It targets the apex because a deployment's own URL is behind Vercel
-  Authentication, so it can test the previous deployment when the alias has not moved yet; the
-  daily run covers that race, changes that reach the apex without a status (a CLI deploy), and a
-  rollback, whether or not it sends the promotion event, which has not been observed.
+- `.github/workflows/live-check.yml` runs on Vercel's `repository_dispatch` event
+  `vercel.deployment.promoted`, daily at 06:23 UTC and on manual dispatch, and none of its jobs is a
+  required check. Its one job, `Live site`, has no `if`, so each of those runs it; the `live-check`
+  concurrency group runs one at a time, and a newer run replaces one still waiting. It has no
+  `deployment_status` trigger: a merge only builds a staged production deployment (ADR 0042), so if
+  Vercel reports success for a staged build, which has not been observed, that trigger would test
+  the old site after every merge. On a promotion GitHub runs `main`'s copy of the workflow with
+  `main`'s newest commit as `github.sha`, so the run's name, the checkout and the issue take the
+  promoted commit from `client_payload.git.sha`, and fall back to `github.sha`, which every other
+  event uses. The specs are the checked commit's own, so a run for an old promoted commit can fail
+  on a healthy site: it lacks the specs, or has them without what `main` has since fixed. So can the
+  daily run, which checks out `main`'s newest commit: when that is ahead of the site, it can hold
+  routes and specs that wait for a promotion. The issue says whose specs they are. The job runs
+  `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with `playwright.live.config.ts`, which
+  starts no server and shares no spec with `playwright.config.ts`. It targets the apex because a
+  deployment's own URL is behind Vercel Authentication, so it can test the previous deployment when
+  the alias has not moved yet; the daily run covers that race, and a promotion by hand or a
+  rollback, whether or not either sends the promotion event, which has not been observed.
   `analytics.spec.ts` asserts the tracker tag and its script's 200, a console without
   errors or warnings, no `Set-Cookie`, cookie or storage entry, on desktop Chromium only; never a
   page-view beacon or the intake's CSP `connect-src`: the tracker sends nothing when
@@ -221,9 +220,8 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   and the other's gets `200` with the type asked for. The rules live in
   `e2e/support/cache-control.ts`, unit-tested in `src/test/cache-control.test.ts`, and fail closed
   on a field that does not parse. A cache may still hand the page to an agent (ADR 0030). A failed
-  deployment, promotion or scheduled run opens the issue "Live check failed on the production
-  site", or comments on the open one, and never closes one; the job holds `issues: write` for that
-  step alone.
+  promotion or scheduled run opens the issue "Live check failed on the production site", or
+  comments on the open one, and never closes one; the job holds `issues: write` for that step alone.
   Locally: `pnpm --filter web exec playwright test --config playwright.live.config.ts`, with
   `LIVE_URL` for another target.
 - `.github/workflows/flake-hunt.yml` hunts flaky e2e tests every night at 02:17 UTC and on manual

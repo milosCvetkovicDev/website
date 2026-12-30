@@ -3,8 +3,9 @@
 // A promotion in Vercel moves the live site to a commit that need not be main's newest, while
 // GitHub gives a repository_dispatch run main's newest commit as github.sha. These tests pin what
 // keeps such a run about the promoted commit, so that a later edit cannot quietly undo it:
-//   - Vercel's promotion event starts the workflow, beside the triggers it already had, and the
-//     job's `if` admits it while still skipping previews and failed deployments;
+//   - Vercel's promotion event, the schedule and a manual dispatch start the workflow, and nothing
+//     else does: a deployment_status trigger could test the old site after every merge (ADR 0042).
+//     The job has no `if`, so it runs for each of them;
 //   - the run's name, the checkout and the issue a failure files all take the commit from the
 //     event's payload, and github.sha only when the payload has none;
 //   - the payload reaches the shell through `env:`, never as text pasted into a script;
@@ -166,15 +167,6 @@ function evaluate(expression, github) {
 const render = (text, github) =>
   text.replace(/\$\{\{(.*?)\}\}/g, (_, expression) => String(evaluate(expression, github) ?? ''));
 
-/**
- * @param {string} state
- * @param {string} environment
- */
-const status = (state, environment) => ({
-  event_name: 'deployment_status',
-  sha: 'deployed',
-  event: { deployment_status: { state }, deployment: { environment } },
-});
 const PROMOTION = {
   event_name: 'repository_dispatch',
   sha: 'newest-on-main',
@@ -193,34 +185,22 @@ describe('when the live check runs', () => {
     );
   });
 
-  it('keeps the triggers it had', () => {
-    for (const trigger of ['deployment_status', 'schedule', 'workflow_dispatch']) {
-      value(triggers(), 2, trigger);
-    }
+  it('starts on a promotion, the schedule and a dispatch, and on no deployment status', () => {
+    const names = [...triggers().matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]);
+    assert.deepEqual(names.sort(), ['repository_dispatch', 'schedule', 'workflow_dispatch']);
   });
 
   it('runs once a day', () => {
     assert.equal(value(triggers(), 2, 'schedule'), "- cron: '23 6 * * *'");
   });
 
-  it('runs the job for a promotion, a production deployment, the schedule and a dispatch', () => {
-    const condition = value(WORKFLOW, 4, 'if').replace(/^>-\n/, '');
-    /** @type {[string, Record<string, unknown>, boolean][]} */
-    const cases = [
-      ['a promotion', PROMOTION, true],
-      ['the schedule', SCHEDULE, true],
-      ['a dispatch', DISPATCH, true],
-      ['a successful Production status', status('success', 'Production'), true],
-      ['a successful Preview status', status('success', 'Preview'), false],
-      ['a failed Production status', status('failure', 'Production'), false],
-      ['a pending Production status', status('pending', 'Production'), false],
-      ['a Production status in error', status('error', 'Production'), false],
-      ['a Production status in progress', status('in_progress', 'Production'), false],
-      ['a successful status of another environment', status('success', 'Staging'), false],
-    ];
-    for (const [name, github, runs] of cases) {
-      assert.equal(Boolean(evaluate(condition, github)), runs, name);
-    }
+  it('runs its one job for each of them, with no condition that could skip it', () => {
+    const jobs = `  ${value(WORKFLOW, 0, 'jobs')}`;
+    assert.deepEqual(
+      [...jobs.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]),
+      ['live'],
+    );
+    assert.deepEqual(values(jobs, 4, 'if'), []);
   });
 
   it('checks the site on every one of those runs, and fails when the check does', () => {
@@ -235,7 +215,6 @@ describe('when the live check runs', () => {
 describe('the commit a run is about', () => {
   it('is the promoted one on a promotion, and the one GitHub gives the run otherwise', () => {
     assert.equal(render(COMMIT, PROMOTION), 'promoted');
-    assert.equal(render(COMMIT, status('success', 'Production')), 'deployed');
     assert.equal(render(COMMIT, SCHEDULE), 'newest-on-main');
     assert.equal(render(COMMIT, DISPATCH), 'chosen');
   });

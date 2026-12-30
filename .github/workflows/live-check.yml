@@ -5,24 +5,22 @@ run-name: Live check ${{ github.event.client_payload.git.sha || github.sha }}
 # loads the Web Analytics tracker, the page's request for that script answers 200, the console logs
 # no error or warning, and nothing is stored (ADR 0026); and the CDN keeps a page and its Markdown
 # twin apart, a browser getting the page and an agent the twin in either order (ADR 0030). The
-# specs are in apps/web/e2e-live. It runs after Vercel reports a production deployment ready, when
-# Vercel reports a promotion, every morning (a CLI deploy can change what the apex serves without
-# a status reaching GitHub; whether a rollback sends the promotion event has not been observed, and
-# the morning run covers it either way), and on dispatch. A production deployment that Vercel
-# promotes automatically may report both, and is then checked twice, one run at a time.
+# specs are in apps/web/e2e-live. It runs when Vercel reports a promotion, every morning, and on
+# dispatch. Vercel has sent the promotion event for an automatic promotion; whether it sends one for
+# a promotion by hand or for a rollback has not been observed, and the morning run covers both
+# either way.
+#
+# It does not run on Vercel's deployment_status. A merge to main builds a staged production
+# deployment and leaves the site where it is until the owner promotes that build (ADR 0042), so if
+# Vercel reports success for a staged build, that trigger would test the old site after every merge.
 #
 # For a promotion GitHub runs main's copy of this file, with main's newest commit as github.sha.
 # The promoted commit is in the event's payload, so the run's name, the checkout and the issue
 # take it from there.
 #
-# None of it is a required check. Vercel reports a deployment_status for every deployment, previews
-# included, and GitHub answers each with this file as it stands at the deployed commit, a pull
-# request branch's copy for a preview; the job is skipped unless the status is a successful
-# Production one, so a pull request's commits list it as skipped. It holds no secret. It tests the
-# public apex, not the deployment that triggered it, whose own URL sits behind Vercel
-# Authentication.
+# None of it is a required check. It holds no secret. It tests the public apex, not the deployment
+# that was promoted, whose own URL sits behind Vercel Authentication.
 on:
-  deployment_status:
   repository_dispatch:
     types: [vercel.deployment.promoted]
   schedule:
@@ -39,13 +37,8 @@ env:
 jobs:
   live:
     name: Live site
-    if: >-
-      github.event_name != 'deployment_status' ||
-      (github.event.deployment_status.state == 'success' &&
-      github.event.deployment.environment == 'Production')
-    # On the job, not the workflow, so the skipped runs every preview status starts never take the
-    # slot: a check still waiting would otherwise be replaced by one of them. A running check is
-    # never cancelled.
+    # One check at a time: a newer run replaces one still waiting, and a running check is never
+    # cancelled.
     concurrency:
       group: live-check
       cancel-in-progress: false
@@ -56,11 +49,12 @@ jobs:
       issues: write
     steps:
       - name: Checkout
-        # The promoted commit on a promotion and the deployed one on deployment_status, so the routes
-        # are the ones it deployed; the apex can still serve the previous deployment for a moment
-        # (the daily run covers that). The schedule and a manual run check out github.sha, which on
-        # the schedule is main's newest commit. The specs are that commit's too: promoting an old
-        # commit brings back what main has since fixed in them, and can fail on a healthy site.
+        # The promoted commit on a promotion, so the routes are the ones it deployed; the apex can
+        # still serve the previous deployment for a moment (the daily run covers that). The schedule
+        # and a manual run check out github.sha, which on the schedule is main's newest commit. The
+        # specs are that commit's too, and either way they can fail on a healthy site: an old
+        # promoted commit lacks what main has since fixed in them, and main's newest commit can have
+        # routes and specs that wait for a promotion (ADR 0042).
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.client_payload.git.sha || github.sha }}
