@@ -41,7 +41,7 @@ perform an operation.
 | 0013 | [Dependency build scripts stay disabled, and the reviewed versions are enforced](0013-dependency-build-scripts-reviewed.md)              | Superseded by ADR-0027                        | 2026-09-10 |
 | 0014 | [Playwright starts the server it tests, on a port of its own](0014-playwright-owns-its-server.md)                                        | Accepted (corrected 2026-09-16)               | 2026-09-10 |
 | 0015 | [Case-study slugs are fixed at build time, so unknown ones 404 at the router](0015-static-case-study-params.md)                          | Accepted (corrected 2026-09-12)               | 2026-09-10 |
-| 0016 | [Dependabot branches never deploy, and commits that change nothing the site is built from never build](0016-vercel-deployment-budget.md) | Accepted                                      | 2026-09-12 |
+| 0016 | [Dependabot branches never deploy, and commits that change nothing the site is built from never build](0016-vercel-deployment-budget.md) | Superseded by ADR-0042                        | 2026-09-12 |
 | 0017 | [AI discoverability policy, and what is deliberately not built](0017-ai-discoverability-policy.md)                                       | Accepted                                      | 2026-09-12 |
 | 0018 | [Dependency update policy](0018-dependency-update-policy.md)                                                                             | Accepted (corrected 2026-10-06)               | 2026-09-12 |
 | 0019 | [Next.js does not generate agent instruction files](0019-next-agent-rules-disabled.md)                                                   | Superseded by ADR-0037                        | 2026-09-27 |
@@ -64,6 +64,7 @@ perform an operation.
 | 0036 | [Content dates move with served text, and a pull request check holds them together](0036-content-dates-move-with-served-text.md)         | Proposed                                      | 2026-10-08 |
 | 0037 | [Next.js keeps its agent instruction blocks out of the app, on 16.4's sync](0037-next-agent-files-synced-off.md)                         | Accepted                                      | 2026-10-20 |
 | 0038 | [Hold @playwright/test below 1.64 until mobile-safari passes on it](0038-playwright-held-below-1-64.md)                                  | Accepted                                      | 2026-10-30 |
+| 0042 | [A merge to `main` builds a staged deployment, and the owner promotes it to release it](0042-release-by-promotion.md)                    | Accepted                                      | 2026-12-30 |
 
 `Accepted` means the decision stands, not that it is implemented. ADR 0005 records the hosting
 choice; it was carried out on 2026-09-09 and the site is live, see
@@ -89,6 +90,9 @@ ADR 0013 is superseded in part as well: [ADR 0027](0027-vite-8-in-apps-web.md) r
 sentence of its decision saying `allowBuilds` keeps two entries, the two-entry block beneath it and
 what its bullets say about esbuild, since esbuild left the dependency tree with vite 8 and its entry
 went under 0013's own rule, and the rest of 0013's decision stands.
+ADR 0016 is superseded in part too: [ADR 0042](0042-release-by-promotion.md) replaces its use of the
+newest production deployment's commit as a health check of the live site, since a merge now builds a
+staged deployment that waits for a promotion, and the rest of 0016's decision stands.
 The bodies of 0002, 0003, 0004 and 0005 still describe the state on 2026-09-08, when they were
 accepted.
 A record's decision is never edited afterwards, and its other sections only to correct a claim

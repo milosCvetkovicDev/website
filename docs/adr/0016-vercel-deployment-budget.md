@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Superseded by ADR-0042
+
+No longer applies: that the newest production deployment's commit being equal to `main`'s HEAD is a health check of the live site; the rest of its decision stands. See [ADR 0042](0042-release-by-promotion.md).
 
 ## Date
 
