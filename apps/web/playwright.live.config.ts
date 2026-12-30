@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { CHROMIUM_LAUNCH_ARGS } from './e2e/support/chromium-launch-args';
 
 /**
- * The check that runs against the deployed site after Vercel reports a production deployment
- * ready (`.github/workflows/live-check.yml`), and by hand with
+ * The check that runs against the live site when Vercel reports a promotion and once a day
+ * (`.github/workflows/live-check.yml`), and by hand with
  * `pnpm --filter web exec playwright test --config playwright.live.config.ts`.
  *
  * A configuration of its own, over a directory of its own: the main suite in `playwright.config.ts`

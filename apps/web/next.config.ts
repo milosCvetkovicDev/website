@@ -216,7 +216,7 @@ export function markdownRewrites() {
  * `Vary`, Next's (measured 2026-10-07, ADR 0030's correction of that date). There Vercel's
  * default `Cache-Control: public, max-age=0, must-revalidate`, which nothing here sets, and a
  * different ETag per representation keep a downstream cache from handing the twin to a browser,
- * which `e2e-live/markdown-negotiation.spec.ts` checks after every production deployment.
+ * which `e2e-live/markdown-negotiation.spec.ts` checks when Vercel reports a promotion and daily.
  */
 export function varyOnAccept() {
   return MARKDOWN_ROUTES.map((source) => ({

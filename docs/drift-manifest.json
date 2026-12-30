@@ -3940,6 +3940,23 @@
       }
     },
     {
+      "id": "runbook-deploy-link-adr-0042-release-by-promotion",
+      "doc": "docs/runbooks/deploy.md",
+      "anchor": "](../adr/0042-release-by-promotion.md)",
+      "claim": "The link to ../adr/0042-release-by-promotion.md resolves to a file in the repository.",
+      "method": "file-line",
+      "evaluation": "live",
+      "covers": [
+        {
+          "kind": "link",
+          "token": "../adr/0042-release-by-promotion.md"
+        }
+      ],
+      "check": {
+        "path": "docs/adr/0042-release-by-promotion.md"
+      }
+    },
+    {
       "id": "runbook-deploy-link-adr-0016-vercel-deployment-budget",
       "doc": "docs/runbooks/deploy.md",
       "anchor": "](../adr/0016-vercel-deployment-budget.md)",

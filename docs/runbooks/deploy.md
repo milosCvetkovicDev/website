@@ -6,8 +6,9 @@ afterwards. Every command below is meant to be run as written.
 The reasoning behind these choices, why Vercel, why the apex is primary and why DNS stays at
 Namecheap, is in [ADR 0005](../adr/0005-hosting-on-vercel.md). Why there is now an
 `apps/web/vercel.json`, which branches never deploy and which commits never build, is in
-[ADR 0016](../adr/0016-vercel-deployment-budget.md). The single environment variable is documented in
-[`.env.example`](../../.env.example).
+[ADR 0016](../adr/0016-vercel-deployment-budget.md). Why a merge only builds and a promotion
+releases is in [ADR 0042](../adr/0042-release-by-promotion.md). The single environment variable is
+documented in [`.env.example`](../../.env.example).
 
 ## Status
 
@@ -35,7 +36,7 @@ worth knowing about in advance.
 | GitHub repository | `github.com/milosCvetkovicDev/website`, with the Vercel GitHub app authorised for it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Node 22           | Matches `.nvmrc` (`22`) and `engines.node` (`^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0`) in the root `package.json`. `nvm use`, and `nvm install 22` if pnpm prints `WARN Unsupported engine`.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | pnpm 10.34.5      | Pinned by `packageManager` in the root `package.json`. Use corepack rather than a global pnpm.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Vercel CLI        | `npm i -g vercel`. Path B was run with 59.13.1 and uses `vercel project update` (54.21 or newer; its `--root-directory` and `--node-version` flags are in `--help` but not yet on the docs page), `vercel api`, `vercel deploy-hooks` and `vercel curl` (48.8 or newer). Also used for `vercel rollback` and for inspecting deployments (`vercel ls`, `vercel inspect`, `vercel logs`).                                                                                                                                                                                                                                                                |
+| Vercel CLI        | `npm i -g vercel`. Path B was run with 59.13.1 and uses `vercel project update` (54.21 or newer; its `--root-directory` and `--node-version` flags are in `--help` but not yet on the docs page), `vercel api`, `vercel deploy-hooks` and `vercel curl` (48.8 or newer). Also used for `vercel promote`, `vercel rollback` and for inspecting deployments (`vercel ls`, `vercel inspect`, `vercel logs`).                                                                                                                                                                                                                                              |
 
 `vercel login` opens a browser and completes an interactive email or OAuth confirmation. It cannot
 be run by an agent or in a non-interactive shell. Milos must run it himself, once, before any other
@@ -69,7 +70,8 @@ Playwright always starts the server it tests and never attaches to one that is a
 a local run is unaffected by whatever holds 3000 ([ADR 0014](../adr/0014-playwright-owns-its-server.md)).
 Both jobs, and the `Commit messages` job in `.github/workflows/commitlint.yml`, must be green before
 a pull request can merge ([ADR 0021](../adr/0021-squash-only-merges-and-required-checks.md)), and
-merging to `main` is what deploys. Vercel runs none of them: it runs the install command and
+merging to `main` is what builds the production deployment that a promotion then releases
+(**Routine deployments**). Vercel runs none of them: it runs the install command and
 `turbo run build`, which is `next build` for `web`, and nothing else.
 
 ## One-time project setup
@@ -83,18 +85,19 @@ previews.
 
 ### Settings that matter
 
-| Setting                              | Value                                                                  |
-| ------------------------------------ | ---------------------------------------------------------------------- |
-| Git repository                       | `github.com/milosCvetkovicDev/website`                                 |
-| Root Directory                       | `apps/web`                                                             |
-| Include files outside Root Directory | Enabled (required, see below)                                          |
-| Framework Preset                     | Next.js                                                                |
-| Node.js Version                      | 22.x                                                                   |
-| Install Command                      | `pnpm install --frozen-lockfile` (override)                            |
-| Build Command                        | leave unset; Vercel runs `turbo run build` scoped to `web` (see below) |
-| Output Directory                     | leave as the framework default                                         |
-| Production Branch                    | `main`                                                                 |
-| `NEXT_PUBLIC_SITE_URL`               | `https://miloscvetkovic.dev` for Production and Preview                |
+| Setting                               | Value                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| Git repository                        | `github.com/milosCvetkovicDev/website`                                 |
+| Root Directory                        | `apps/web`                                                             |
+| Include files outside Root Directory  | Enabled (required, see below)                                          |
+| Framework Preset                      | Next.js                                                                |
+| Node.js Version                       | 22.x                                                                   |
+| Install Command                       | `pnpm install --frozen-lockfile` (override)                            |
+| Build Command                         | leave unset; Vercel runs `turbo run build` scoped to `web` (see below) |
+| Output Directory                      | leave as the framework default                                         |
+| Production Branch                     | `main`                                                                 |
+| Auto-assign Custom Production Domains | Off once the site is live (see **Routine deployments**)                |
+| `NEXT_PUBLIC_SITE_URL`                | `https://miloscvetkovic.dev` for Production and Preview                |
 
 Leave the build command unset. Because `turbo.json` sits at the repository root, Vercel detects
 Turborepo ("Detected Turbo. Adjusting default settings" in the build log) and runs `turbo run build`
@@ -208,7 +211,7 @@ creating a project-wide bypass secret on first use (see **Not covered**).
   hash. Without the declaration a preview build and a production build of the same tree would share
   one cache entry on Vercel's remote cache, so production could be served a preview's headers.
 - Because `NEXT_PUBLIC_*` values are inlined at build time, editing the variable in Vercel has no
-  effect until the next deployment. Changing it always requires a redeploy.
+  effect until a new deployment is built and promoted (**Routine deployments**).
 - Turborepo **remote caching** is off locally and in CI: there is no `.turbo/config.json` or
   `TURBO_TOKEN` in the repository, and nothing in this runbook depends on it. Vercel builds are the
   exception; they run `turbo run build` against Vercel's own remote cache automatically, without any
@@ -480,12 +483,12 @@ case study is added, add its item here.
       localhost, so anything the hosting layer injects or blocks is outside it. On the live site,
       `.github/workflows/live-check.yml` covers the console, the tracker's script, stored state
       and the CDN keeping each page apart from its Markdown twin (ADR 0030) on desktop Chromium
-      after every production deployment and daily: its `Live site` run on the
-      deployed commit should be green (Actions tab; it is not a pull request check, and a failed
+      when Vercel reports a promotion and daily: its `Live site` run on the
+      promoted commit should be green (Actions tab; it is not a pull request check, and a failed
       run opens an issue). It loads the apex, so a run that starts before the domain points at the
-      new deployment tests the previous one; if it passed within seconds of the deploy, dispatch it
-      again. After a Vercel-side change it does not cover, such as a header, open the live `/`
-      once with the console open.
+      promoted deployment tests the previous one; if it passed within seconds of the promotion, or
+      none started, see **Routine deployments**. After a Vercel-side change it does not cover, such
+      as a header, open the live `/` once with the console open.
       Locally: `pnpm --filter web build && CI=true pnpm --filter web test:e2e`. `CI=true` selects
       the production build and the runner hardening, not the port; the run serves 3210, so it works
       while a dev server or another checkout holds 3000.
@@ -534,10 +537,27 @@ pages at rest on two phone viewports; either fails the `e2e` job on any violatio
 
 ## Routine deployments
 
-- **Production**: merging a pull request into `main` triggers a production deployment. There is no
-  manual step and no approval gate. `.github/workflows/ci.yml` runs on the pull request; Vercel
-  builds independently, so a green CI run does not guarantee a green Vercel build (see
-  Troubleshooting).
+- **Production, the merge**: merging a pull request into `main` builds a production deployment and
+  leaves the live site where it is. **Auto-assign Custom Production Domains** is off (**Settings →
+  Environments → Production → Branch Tracking**), so the new deployment is **Staged** and the custom
+  domains stay on the one marked **Current** ([ADR 0042](../adr/0042-release-by-promotion.md)).
+  `.github/workflows/ci.yml` runs on the pull request; Vercel builds independently, so a green CI run
+  does not guarantee a green Vercel build (see Troubleshooting).
+- **Production, the promotion**: the owner releases a staged deployment. In **Deployments**, open the
+  newest staged one at its own URL, which asks for a Vercel login, then choose **Promote** in its
+  `...` menu and confirm. From the CLI it is `vercel promote <deployment-url>`. Vercel moves the
+  domains without a rebuild, and everything merged up to that commit goes live together.
+- **After the promotion**: check that the dashboard marks the deployment **Current**, re-run the
+  `curl` checks from Verify, and look for a `Live check` run named after the promoted commit in the
+  Actions tab. An automatic promotion started one on 2026-12-30; a promotion by hand has not been seen
+  to. If none starts, or it ran before the domain moved, dispatch the workflow from `main`, provided
+  the promoted commit is still `main`'s newest.
+- **The daily live check can fail on a healthy site**: it checks out `main`'s newest commit, whose
+  routes and specs can be waiting for a promotion. Compare the commit in the run's name with the live
+  one before looking for a fault.
+- **A merged change is not private.** Vercel documents that a project's generated production URL
+  points to the latest production deployment, and `portfolio-theta-gold-77.vercel.app` answers
+  anyone. Whether it serves a staged build has not been checked.
 - **Previews**: every pull request gets its own preview deployment and URL, posted by the Vercel
   GitHub app as a comment and a commit status, **except** the two classes under **Which pushes
   deploy** below. Preview builds use the Preview environment variables,
@@ -560,18 +580,20 @@ pages at rest on two phone viewports; either fails the `e2e` job on any violatio
   (which is inlined at build time), run `vercel redeploy <deployment-url>` against the current
   production deployment. `vercel redeploy` is "Rebuild and deploy a previous deployment" (CLI
   59.13.1): it rebuilds that deployment's own commit and takes no git ref, so it **cannot move
-  production forward**. If production is behind `main`, see **Catching production up** below.
+  production forward**. That rebuild, like a `vercel deploy --prod`, should wait for a promotion as
+  every production deployment does (not checked). If production is behind `main`, see **Catching
+  production up** below.
 
 ### The years of experience in January
 
 `apps/web/src/data/profile.ts` computes the years of experience when the site is built (the hero's
 XP row, the Person JSON-LD, the /about description and quick fact), and every route is prerendered.
-After 1 January production keeps last year's figure until a build actually runs in the new year.
-The year is not part of the build's cache key: `turbo.json` hashes the tracked files under
+After 1 January production keeps last year's figure until a build that ran in the new year is
+promoted. The year is not part of the build's cache key: `turbo.json` hashes the tracked files under
 `apps/web` and `NEXT_PUBLIC_SITE_URL` and `VERCEL_ENV`, so `vercel redeploy`, a deploy hook or a
 dashboard deployment of a commit whose inputs did not change can replay the cached `.next` from the
 previous year. The dependable trigger is the first merge of the year that changes a file under
-`apps/web`. Check it after that deployment:
+`apps/web`. Promote its build, then check:
 
 ```bash
 curl -s https://miloscvetkovic.dev/ | grep -o '[0-9]* years · 6 domains'
@@ -580,10 +602,10 @@ curl -s https://miloscvetkovic.dev/ | grep -o '[0-9]* years · 6 domains'
 
 ### Catching production up
 
-When production's commit is not `main`'s HEAD — because a build was refused, cancelled or never
-created — `vercel redeploy` is the wrong tool, and a refused commit has no deployment to redeploy in
-the first place. Production only moves forward when a new deployment is created from `main`. Three
-ways, in order of preference:
+The live site is normally behind `main` until the next promotion. If `main`'s newest commit has a
+staged build, promoting it is all there is to do (**Routine deployments**). If it has none, because
+the build was refused, cancelled or never created, `vercel redeploy` is the wrong tool: a refused
+commit has no deployment to redeploy. Create a new deployment from `main`, in order of preference:
 
 1. **Push to `main`.** Merging the next pull request is one, and is usually already on its way.
 2. **A deploy hook**, the Path B sequence, which needs no commit:
@@ -598,7 +620,8 @@ ways, in order of preference:
 
 3. **The dashboard**: **Deployments → Create Deployment**, branch `main`.
 
-Confirm with the commit that was cloned, not with the "Ready" badge:
+Each of the three only makes a staged build. Confirm it with the commit that was cloned, not with the
+"Ready" badge, and then promote it:
 
 ```bash
 vercel inspect <deployment-url> --logs 2>&1 | grep Cloning
@@ -606,18 +629,23 @@ gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_p
 git rev-parse origin/main            # must equal the SHA above
 ```
 
-**Before deciding production is behind, check whether the build was skipped on purpose.**
+The `gh api` line should name the newest production build, staged or not, and so not the live commit
+(not checked with a staged build). The live deployment is the one the dashboard marks **Current**.
+Once a promotion by hand is seen to start the live check, the newest run a promotion started names
+the live commit too, unless a rollback came after it.
+
+**Before deciding a build is missing, check whether it was skipped on purpose.**
 `apps/web/vercel.json` can skip a build whose commit changes nothing the site is built from
 ([ADR 0016](../adr/0016-vercel-deployment-budget.md)), and a skipped merge looks exactly like a lost
-one in the deployment list. This says which it was — it exits 0 when the deployed commit and `main`
-build byte-identical output, so the lag is deliberate and needs no action:
+one in the deployment list. This says which it was: given the newest production build's commit, it
+exits 0 when that commit and `main` build byte-identical output, so the lag is deliberate:
 
 ```bash
 git fetch origin
-git diff --quiet <deployed-sha> origin/main -- \
+git diff --quiet <built-sha> origin/main -- \
   apps/web packages package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json .npmrc .nvmrc \
   && echo 'deliberate skip: no build inputs changed' \
-  || echo 'production is genuinely behind: catch it up'
+  || echo 'a build is missing: create one from main'
 ```
 
 The path list is the one in `scripts/vercel-ignore-build.mjs`; if that file's
@@ -635,7 +663,7 @@ reasoning, and the 2026-09-10 outage that prompted them, are in
 | A Dependabot branch                                                                       | no deployment is created at all                        | none       |
 | The first push of any other branch, whatever it changed                                   | builds: there is no earlier deployment to diff against | one        |
 | A later push to that branch, no build inputs changed since its last successful deployment | deployment created, build cancelled                    | one        |
-| Merge to `main`, no build inputs changed                                                  | builds (production always builds)                      | one        |
+| Merge to `main`, no build inputs changed                                                  | builds, staged (production always builds)              | one        |
 | Anything that changed a build input                                                       | builds                                                 | one        |
 
 The rows are read top to bottom, and **every row applies only to a commit whose own tree contains
@@ -661,11 +689,12 @@ either rule.
 - **The exit code is inverted**: `0` skips the build, `1` builds it. That is Vercel's contract. The
   script's header comment says so, and `pnpm test:scripts` runs the script as a process and asserts
   the exit status of both verdicts.
-- **Production always builds**, so the newest production deployment's commit stays equal to `main`'s
-  HEAD. To let documentation-only merges skip as well, set `VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1` in the
-  project's **Production** environment; then production can legitimately lag `main` and the
-  `git diff --quiet` command under **Catching production up** is how you tell that from a lost
-  deployment.
+- **Production always builds**, so that `main`'s newest commit has a build to promote. A newest
+  production deployment at `main`'s HEAD says that and nothing about the live site
+  ([ADR 0042](../adr/0042-release-by-promotion.md)). To let documentation-only merges skip as well, set
+  `VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1` in the project's **Production** environment; then the newest
+  build can legitimately lag `main` and the `git diff --quiet` command under **Catching production
+  up** is how you tell that from a lost deployment.
 
 The tracked file is authoritative, because `ignoreCommand` in `vercel.json` overrides the dashboard's
 **Ignored Build Step**. Set the dashboard field to the same command anyway, as a fallback for a
@@ -695,32 +724,40 @@ gh api repos/milosCvetkovicDev/website/branches/main/protection \
 
 ## Rollback
 
-A production rollback on Vercel is a promotion of an existing build, not a rebuild, so it takes
-seconds and cannot fail on compilation.
+A production rollback is Vercel's [Instant Rollback](https://vercel.com/docs/instant-rollback): it
+points the domains back at a deployment that was live before, without a rebuild, so it takes seconds
+and cannot fail on compilation. Environment variables stay as they were built. On the Hobby plan the
+only target is the immediately previous live deployment. Promoting is not a way back: Vercel does not
+promote a deployment that has been promoted before.
 
-**Dashboard**: **Deployments** → find the last known-good production deployment → the `...` menu →
-**Promote to Production** (older projects label this **Rollback**). Confirm, then re-run the `curl`
-checks from Verify.
+**Dashboard**: the project's overview → **Instant Rollback** on the Production Deployment tile → check
+the deployment and the domains → **Confirm Rollback**. Then re-run the `curl` checks from Verify.
 
-**CLI**: `vercel rollback` needs the deployment to promote. Called with no argument it reports the
+**CLI**: `vercel rollback` needs the deployment to go back to. Called with no argument it reports the
 status of a rollback already in progress; it does not start one.
 
 ```bash
-vercel ls                          # deployments, newest first; pick the last known-good URL
-vercel rollback <deployment-url>   # promote that deployment to production
+vercel ls                          # deployments, newest first; staged ones were never live
+vercel rollback <deployment-url>   # point the domains back at that deployment
 vercel rollback                    # status of the rollback just requested
-vercel ls                          # confirm which deployment is now production
 ```
+
+**Ending the rollback** is a promotion: **Manage** on the same tile, or `vercel promote
+<deployment-url>`. Then, before the next merge, check that **Auto-assign Custom Production Domains** is
+still off (**Settings → Environments → Production → Branch Tracking**). Vercel documents that a
+rollback turns it off and that this promotion restores it; whether that also happens when it was
+already off is not known. If it is on, the next merge goes live by itself.
 
 Prefer `git revert` instead when:
 
-- the bad change must not come back on the next merge to `main` (a promotion does not change Git
-  history, so the next deploy from `main` reintroduces the fault);
+- the bad change must not come back with the next promotion (a rollback does not change Git history,
+  so the next build of `main` still has the fault);
 - the fix needs review, a CI run, or a preview URL before it goes live;
 - the problem is data or content in the repository rather than a broken build.
 
-Use a promotion to stop the bleeding immediately, then follow it with a `git revert` pull request so
-the branch and the live site agree.
+A revert reaches the site only after its own promotion. Use a rollback to stop the bleeding
+immediately, then follow it with a `git revert` pull request and promote its build, so the branch and
+the live site agree.
 
 ## Troubleshooting
 
@@ -734,9 +771,9 @@ the branch and the live site agree.
 | Domain is **Valid Configuration** but HTTPS fails and the site is unreachable                                               | Certificate has not issued                                                                                                                                                                                                                                                                             | `dig +short CAA miloscvetkovic.dev`; remove or widen a `CAA` record that excludes `letsencrypt.org`, then Refresh; if `CAA` is empty, `vercel certs issue miloscvetkovic.dev www.miloscvetkovic.dev`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `www` returns 200 instead of a redirect                                                                                     | `www` added as a serving domain, not a redirect                                                                                                                                                                                                                                                        | Settings → Domains: apex primary, `www` redirects to it with 308                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Previews emit apex URLs in sitemap, robots and JSON-LD                                                                      | Expected: Preview uses the same value as Production                                                                                                                                                                                                                                                    | No fix needed. To make previews self-identify, give Preview a different `NEXT_PUBLIC_SITE_URL` and redeploy                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| A page 404s in production but works locally                                                                                 | Live deployment predates the new case study slug                                                                                                                                                                                                                                                       | `vercel inspect <url> --logs 2>&1 \| grep Cloning` to check the commit, then catch production up (see **Catching production up**); `vercel redeploy` rebuilds the same commit and will not help                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| The `Vercel` commit status on a `main` commit is `failure`, `Deployment rate limited - retry in 24 hours`                   | The account passed 100 deployments created in 24 hours (Hobby), and a build the `ignoreCommand` cancelled counts as one ([ADR 0016](../adr/0016-vercel-deployment-budget.md) quotes Vercel's rule). Vercel **never retries**, so that merge is simply not live                                         | Read the deployed SHA with `gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_page=1" --jq '.[0].sha'` and compare it with `git rev-parse origin/main`. A build the `ignoreCommand` cancelled leaves no GitHub deployment in that list (`cd3db02` on #171 did not), so it cannot pose as the live one. If production is behind, wait for the window to clear and then create a deployment from `main` — a push, the deploy hook with `--ref main`, or the dashboard (see **Catching production up**). `vercel redeploy` cannot help: it rebuilds the commit already live, and a refused commit has no deployment to rebuild. Then check **Which pushes deploy** is in effect, because the cause is spend, not a broken build. Only a push to a branch that `git.deploymentEnabled` disables creates no deployment, so near the limit batch documentation-only commits into fewer pushes                                 |
-| A merge to `main` did not build: no GitHub deployment, or a `Vercel` status `Canceled by Ignored Build Step`                | The build was skipped on purpose (only with `VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1`; Vercel still counts it as a deployment), or no deployment was created                                                                                                                                                | Run the `git diff --quiet` command under **Catching production up**. Exit 0 means no build input changed and the skip is deliberate ([ADR 0016](../adr/0016-vercel-deployment-budget.md)); exit 1 means production is genuinely behind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| A page 404s in production but works locally                                                                                 | Live deployment predates the new case study slug                                                                                                                                                                                                                                                       | `vercel inspect <url> --logs 2>&1 \| grep Cloning` to check the commit, then promote a build that has the slug (see **Catching production up**); `vercel redeploy` rebuilds the same commit and will not help                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| The `Vercel` commit status on a `main` commit is `failure`, `Deployment rate limited - retry in 24 hours`                   | The account passed 100 deployments created in 24 hours (Hobby), and a build the `ignoreCommand` cancelled counts as one ([ADR 0016](../adr/0016-vercel-deployment-budget.md) quotes Vercel's rule). Vercel **never retries**, so that merge has no build to promote                                    | Read the newest production build's SHA with `gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_page=1" --jq '.[0].sha'` and compare it with `git rev-parse origin/main`. A build the `ignoreCommand` cancelled leaves no GitHub deployment in that list (`cd3db02` on #171 did not), so it cannot pose as a build. If the two differ, wait for the window to clear, create a deployment from `main` — a push, the deploy hook with `--ref main`, or the dashboard — and promote it (see **Catching production up**). `vercel redeploy` cannot help: it rebuilds an earlier commit, and a refused commit has no deployment to rebuild. Then check **Which pushes deploy** is in effect, because the cause is spend, not a broken build. Only a push to a branch that `git.deploymentEnabled` disables creates no deployment, so near the limit batch documentation-only commits into fewer pushes                        |
+| A merge to `main` did not build: no GitHub deployment, or a `Vercel` status `Canceled by Ignored Build Step`                | The build was skipped on purpose (only with `VERCEL_SKIP_DOCS_ONLY_PRODUCTION=1`; Vercel still counts it as a deployment), or no deployment was created                                                                                                                                                | Run the `git diff --quiet` command under **Catching production up**. Exit 0 means no build input changed and the skip is deliberate ([ADR 0016](../adr/0016-vercel-deployment-budget.md)); exit 1 means a build is missing: create one and promote it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `vercel deploy` uploads gigabytes, then fails with `File size limit exceeded (100 MB)`                                      | `.vercelignore` missing or out of step with `.gitignore`                                                                                                                                                                                                                                               | Restore `.vercelignore` (it must list `.turbo`), or deploy from Git instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `vercel git connect` prints `Failed to connect`                                                                             | Often spurious                                                                                                                                                                                                                                                                                         | `vercel api /v9/projects/<id> --raw \| jq .link`; if `link` is set the connection exists, otherwise install the Vercel GitHub App and retry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | The Vercel install log warns `Ignored build scripts: unrs-resolver@<version>` for a package that has an `allowBuilds` entry | Stale state, not a new decision. pnpm re-reports the builds recorded in `node_modules/.modules.yaml`, and Vercel restores that from its build cache ("Restored build cache from previous deployment"), so the record is written back after every deploy. The `main` CI install log has zero such lines | Nothing to decide: the `pnpm-workspace.yaml` denial is the answer ([ADR 0013](../adr/0013-dependency-build-scripts-reviewed.md)). Locally: `pnpm clean && pnpm install`. On Vercel: redeploy with the build cache off (**Deployments → … → Redeploy**, untick **Use existing Build Cache**), then `vercel inspect <url> --logs 2>&1 \| grep -c 'Ignored build scripts'` prints `0`. Do **not** run `pnpm approve-builds`: approving `unrs-resolver` would reverse the reviewed denial at `pnpm-workspace.yaml`, and `pnpm check:allowbuilds` only verifies the reviewed version and that a script exists, so a wrong `true` passes CI. A package with **no** entry that `pnpm why -r <name>` finds is a new decision (one it can't find: see below) — follow ADR 0013's procedure (`pnpm ignored-builds`, read its `scripts`, add `true`/`false` with a `Reviewed at` comment), which supersedes [ADR 0007](../adr/0007-dependency-build-scripts.md) |
@@ -765,7 +802,7 @@ Detail on the less obvious rows:
   missing variable is invisible everywhere, Production and
   Preview alike. Setting it for Preview to the same value changes nothing. The variable exists to
   make the origin explicit, not to change behaviour, and because the value is inlined at build
-  time, saving it in Vercel does nothing until the next deploy.
+  time, saving it in Vercel does nothing until a new build is promoted.
 - **Ignored build scripts.** A warning naming a package that `pnpm why -r <name>` does not find is
   the same stale `.modules.yaml` record, for a package the lockfile no longer resolves. The first
   Vercel deploys after the vite 8 migration can report `esbuild@0.27.2` that way: esbuild left the
@@ -779,10 +816,10 @@ This runbook deliberately stops short of the following. None of it is in place; 
 
 - **A Web Analytics page view is checked only by hand.** Since ADR 0026,
   `apps/web/src/components/web-analytics.tsx` mounts Vercel's `<Analytics />` in deployment builds
-  only (`VERCEL_ENV` `production` or `preview`), so no local or CI server loads it. After each
-  production deployment and daily, `.github/workflows/live-check.yml` checks on the live site that
+  only (`VERCEL_ENV` `production` or `preview`), so no local or CI server loads it. When Vercel
+  reports a promotion and daily, `.github/workflows/live-check.yml` checks on the live site that
   every page loads the tracker's script, logs nothing and stores nothing, but no automated check
-  sees a view reach Vercel or the policy let it through. After a deploy, open the
+  sees a view reach Vercel or the policy let it through. After a promotion, open the
   live `/` in an ordinary browser with DevTools open: it requests `/<seed>/script.js` (`200`),
   then `/<seed>/view`, and the console stays clean. The seed is random and new with each build
   (`/5f4b0333522bed46/` for `7411024`), inlined through
@@ -831,8 +868,9 @@ all_except_custom_domains`. Observed on 2026-09-09: the per-deployment URL
   headers come from `headers()` in `next.config.ts`, which sends the six security headers on
   every page and asset (ADR 0023), never from that file
   ([ADR 0005](../adr/0005-hosting-on-vercel.md), [ADR 0016](../adr/0016-vercel-deployment-budget.md)).
-- **No uptime monitoring or alerting.** Nothing will tell you the site is down, and nothing compares
-  the production deployment's commit with `main`. The 2026-09-10 rate-limit outage went unnoticed for
-  over a day for exactly that reason. The check is one command —
+- **No uptime monitoring or alerting.** Nothing will tell you the site is down, that a build of `main`
+  is missing, or that a staged one waits for its promotion. The 2026-09-10 rate-limit outage went
+  unnoticed for over a day because nothing compared the two commits. The check for a missing build is
+  one command —
   `gh api "repos/milosCvetkovicDev/website/deployments?environment=Production&per_page=1" --jq '.[0].sha'`
   against `git rev-parse origin/main` — and putting it on a schedule is a separate piece of work.

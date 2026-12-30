@@ -156,8 +156,8 @@ Always finish with `pnpm lint`.
   Keep confidential material, other repositories' code and machine paths out of it. `main` is
   protected: pull requests only, squash merge only, signed commits, required checks, no force
   pushes, the branch up to date with `main` and every review thread resolved (a CodeQL alert on a
-  changed line arrives as one). Merging to `main` deploys `https://miloscvetkovic.dev` to production
-  on Vercel.
+  changed line arrives as one). A merge to `main` only builds a staged deployment on Vercel;
+  `https://miloscvetkovic.dev` moves when the owner promotes it (ADR 0042).
 - The PreToolUse guards in `.claude/settings.json` block some writes to `.env*`, `pnpm-lock.yaml`
   and build output; they are a partial backstop, and the Gotchas below are the rule.
 - A PostToolUse hook runs `pnpm exec prettier --write` on files written inside `$CLAUDE_PROJECT_DIR`
@@ -170,24 +170,24 @@ Always finish with `pnpm lint`.
   rules, each cited. After changing a file there, pass it the diff or the changed files: it has no
   shell, and without them it answers `No review:`.
 - Every change ships as a pull request, because `main`'s protection refuses direct pushes: branch,
-  commit with a Conventional Commit title (Quality gates describes how the squash title is linted),
-  open it with `gh pr create`, and poll CI until every check on the head commit is green before
-  calling the work done. Never squash-merge without the owner's explicit approval.
-  `.claude/skills/open-pr/SKILL.md` walks the whole sequence.
+  commit with a Conventional Commit title, open it with `gh pr create`, and poll CI until every
+  check on the head commit is green before calling the work done
+  (`.claude/skills/open-pr/SKILL.md`).
+- Never squash-merge without the owner's explicit approval. An automated session may do so on its own
+  pull request only when this repository's merge gate passes, and there is no such gate yet, so
+  every merge needs that approval.
 - Long-running work keeps a checkpoint, `.agent-state/<task-id>.json`, in the shape
   `scripts/agent-state.schema.json` defines: write it before the first step, update it after every
   commit, push, pull request or check result, and on resuming act on the contradictions that
   `scripts/agent-resume.sh` reports before anything else (`claude-code-config.md` has the rest).
   `git worktree remove` deletes a worktree's `.agent-state` without asking: copy out what is needed.
 - Before opening a pull request, work the checklist in `.github/pull_request_template.md`, which
-  lists every gate in CI order; do not keep a second copy of it here. Paste the commands and their
-  real output into the Verification section; "seems fine" is not evidence.
+  lists every gate in CI order. Paste the commands and their real output into its Verification
+  section.
 - A reviewer other than the author reads the diff before it is merged: a person, or a review agent
-  such as `ui-reviewer` for components. Findings go in the Review section of the pull request,
-  written down rather than asserted.
-- UI changes also get Playwright screenshots of the affected section in light, dark and mobile
-  viewports before the pull request is opened.
-- Merge to `main` by squash.
+  such as `ui-reviewer` for components. Findings go in the pull request's Review section.
+- UI changes get Playwright screenshots of the affected section in light, dark and mobile
+  viewports before the pull request opens.
 
 ## Documentation
 

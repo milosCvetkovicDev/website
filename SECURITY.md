@@ -32,14 +32,14 @@ welcome.
 
 This is one person's side project, not a funded product, so there is no paid bounty and no
 guaranteed response time. In practice: an acknowledgement when the report is read, an assessment of
-whether it affects the deployed site or only the repository, and a fix on `main` — which deploys
-automatically — for anything that does. You will be credited in the advisory unless you ask
-otherwise.
+whether it affects the deployed site or only the repository, and a fix on `main` — which reaches the
+site when it is promoted — for anything that does. You will be credited in the advisory unless you
+ask otherwise.
 
 ## Supported versions
 
-Only the current `main` branch and the deployment it produces. There are no releases, no tags and no
-backports; the live site is always the head of `main`.
+Only the current `main` branch and the live site. There are no versioned releases, no tags and no
+backports; the live site is a promoted commit of `main`, which can be behind its head.
 
 ## Scope
 
