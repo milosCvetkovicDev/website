@@ -197,7 +197,7 @@ splits the versions again, and `pnpm typecheck` is the reference for `scripts/` 
   waiting. On a promotion GitHub runs `main`'s copy of the workflow with `main`'s newest commit as
   `github.sha`, so the run's name, the checkout and the issue take the promoted commit from
   `client_payload.git.sha`, and fall back to `github.sha`, which every other event uses. The specs
-  are the checked commit's own, so a promotion of a commit older than the specs fails without
+  are the checked commit's own, so a run for a promoted commit older than the specs fails without
   testing the site. It runs `apps/web/e2e-live/` against `https://miloscvetkovic.dev` with
   `playwright.live.config.ts`, which starts no server and shares no spec with
   `playwright.config.ts`. It targets the apex because a deployment's own URL is behind Vercel
